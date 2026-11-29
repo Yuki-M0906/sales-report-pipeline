@@ -1,69 +1,55 @@
-# 販売実績データ統合パイプライン / Sales Report Pipeline
+# 販売実績データ統合パイプライン
 
-<a id="japanese"></a>
+**日本語** | [English](README.en.md)
 
-**日本語** | [English](#english)
-
-複数の卸（仕入先）から毎月届く、**形式がばらばらの販売実績ファイル**を、
-BI ツール（Power BI など）でそのまま分析できる **1 つの標準データ**に仕上げるための、小さな Python ツールです。
-
-画面（GUI）から、チェックを入れてボタンを押すだけで動きます。
+卸（仕入先）ごとに形式が違う販売実績の Excel を、Power BI などでそのまま分析できる **1 つの標準データ**にまとめる、小さな Python ツールです。
+画面でチェックを入れてボタンを押すと、統合から名寄せ、価格や担当の付与までを順に実行します。
 
 ![実行画面](docs/images/run_done.png)
 
-> **このリポジトリの位置づけ**
-> 販売実績の統合という課題に対する、**技術の骨子**です（考え方と、それを手元で確かめられる最小限の実装）。
-> 同梱のデータ（仕入先・得意先・商品・価格・担当者）は**すべて架空**で、特定の組織の情報は含みません。
-> 同じ課題を持つ組織が、自分たちの仕入先とマスタに差し替えて使うための土台として公開しています。
+## 最初に知っておいてほしいこと
 
----
+| | |
+| --- | --- |
+| **誰のためのものか** | メーカーや販売元の立場で、卸・代理店・販売店から毎月届く販売実績を Excel でまとめている方 |
+| **試すのに必要なもの** | Windows と Python だけ。架空のサンプルデータが入っていて、5 分で動きを確かめられます |
+| **自分のデータで使うには** | 卸 1 社ごとに、10〜50 行ほどの Python（変換部品）を書きます。**Python を少し書ける人が 1 人必要です**。毎月の操作は、画面だけでできます |
+| **位置づけ** | 完成した製品ではなく、**技術の骨子**です。考え方と、手元で確かめられる最小限の実装を公開しています。同梱のデータはすべて架空です |
+
+できないことは、[できること・できないこと](#できることできないこと) にまとめてあります。先に目を通しておくと、合うかどうかを早く判断できます。
 
 ## こんな作業に心当たりはありませんか
 
-メーカーや販売元の立場で、卸・代理店・販売店から毎月届く販売実績（実績報告、売上明細、出荷実績）を、
-Excel で 1 つの表にまとめている方に向けたツールです。
-
-- 卸ごとに Excel の列の並びや見出しの名前が違い、毎月、不要な列を消して見出しを付け替え、コピー＆ペーストで 1 つの表にまとめている
-- 表題の行や、合計行・小計行が混じっていて、そのまま貼ると集計が合わない
+- 卸ごとに列の並びや見出しが違い、毎月、不要な列を消して見出しを付け替え、コピー＆ペーストで 1 つの表にしている
+- 表題の行や合計行・小計行が混じっていて、そのまま貼ると集計が合わない
 - 店舗 × 商品の横持ち（クロス集計）の表を、縦持ちに直している
-- 数値が文字列として入っている、容量に「ml」などの単位が付いている、csv や古い形式（.xls）が混じっている
+- 数値が文字列になっている、容量に「ml」が付いている、csv や古い形式（.xls）が混じっている
 - 同じ商品なのに卸ごとに書き方が違い（表記ゆれ）、VLOOKUP や XLOOKUP が一致しない
 - マスタに無い商品や得意先が、気づかないまま集計から漏れている
 - 同じファイルを二度取り込んで、数字が二重になったことがある
-- Power BI や Power Query に取り込む前の整形に、毎月時間を取られる
 - 手順が担当者の頭の中と手順書にしかなく、引き継ぎが難しい
-
-関連する言葉: 販売実績の集計、実績報告の統合、複数の Excel ファイルの結合、名寄せ、表記ゆれ、マスタ照合、
-データクレンジング、Power BI の前処理、pandas、openpyxl。
-
-## 作ったきっかけと、変わったこと
 
 メーカーや販売元にとって、自社の出荷データで分かるのは「卸に売った」ところまでです。
 その先の「どの店で、どの商品が、どれだけ売れたか」は、卸から届く販売実績でしか分かりません。
-ところが、その販売実績は卸ごとに形が違い、毎月、手順書を見ながら Excel の手作業で 1 つの表にまとめる必要がありました。
-卸の数が増えるほど時間がかかり、貼り間違いや取り込み漏れに気づきにくい。このツールは、その手作業を置き換えるために作りました。
+このツールは、その販売実績を毎月まとめる手作業を置き換えるために作りました。
 
-| これまで（Excel の手作業） | このツールにしてから |
+## 何が変わるか
+
+| これまで（Excel の手作業） | このツールでは |
 | --- | --- |
-| 卸ごとに不要な列を消し、見出しを付け替え、ファイル名・計上月・卸名の列を足して貼り合わせる | 卸ごとの変換部品が、自動で同じ形にそろえる。画面でチェックを入れてボタンを押すだけ |
-| 文字列になった数値を直し、容量の単位を置換で消す | 数量・容量・入数を読み取るときに数値へ直す。数値にできない値は「要確認」に出す |
-| 商品名を目で見て直し、VLOOKUP が外れた行を探す | マスタと照合して標準の名前にそろえ、一致しなかった名前だけを一覧（`unmatched_products.xlsx`）に出す |
-| 貼り間違い・取り込み漏れ・二重の取り込みに、後で数字が合わなくなってから気づく | 順番の誤りや同じ処理の二度掛けは実行前に止め、あやしい点は「要確認」として必ず表示する。統合は毎回入力フォルダから作り直し、済んだファイルは別のフォルダへ移すので、貼り足しによる二重計上が起きにくい |
-| 手順書どおりに進められる人しか作業できない | 画面の上から順に実行するだけなので、手順を覚えていなくても同じ結果になる |
-| 卸が 1 社増えると、手作業の手順が 1 社分増える | 変換部品を 1 ファイル足すだけで、共通の処理はそのまま使える |
+| 卸ごとに列を消し、見出しを付け替え、貼り合わせる | 卸ごとの**変換部品**が、同じ形にそろえる |
+| 文字列の数値を直し、容量の単位を置換で消す | 読み取るときに数値へ直す。直せない値は、ファイル名と値を示して知らせる |
+| 商品名を目で見て直し、VLOOKUP が外れた行を探す | マスタと照合して標準の名前にそろえ、一致しなかった名前だけを一覧にする |
+| 価格・担当・地域・ID を、別の表から引いてくる | マスタから付け、売上金額を計算する |
+| 貼り間違いや二重の取り込みに、数字が合わなくなってから気づく | 順番の誤りは実行前に止める。中身が同じファイル、処理済みと同じ名前のファイルは知らせる |
+| 手順書どおりに進められる人しか作業できない | 画面の上から順に実行するだけ |
+| 卸が 1 社増えると、手順が 1 社分増える | 変換部品を 1 ファイル足すだけ |
 
-処理時間のめやすは、同梱のサンプル（3 社分・52 明細）で数秒、3 万行で全ステップ 2〜3 分です（開発に使った PC での実測）。
+あやしい点があったステップは、止まらずに最後まで進み、**「要確認」**として画面に残ります。黙って捨てたり、補ったりはしません。
 
-## 何を解決するのか
+![要確認のある実行結果](docs/images/run_warn.png)
 
-| 困りごと | このツールでの解決 |
-| --- | --- |
-| 卸ごとに帳票の形が違う（見出しの名前、表題の行、合計行、横持ちの集計表 …） | 卸ごとの違いを **小さな変換部品（1 社 = 1 ファイル）** に閉じ込め、全社を同じ「標準形式」に合流させる |
-| 同じ商品・同じ得意先なのに、卸によって書き方が違う | マスタと照合して **標準の名前にそろえる**（全角/半角・余分な空白の違いは自動で吸収） |
-| BI で使うには、価格・担当・地域・ID などが足りない | マスタから **価格・担当部署・担当者・都道府県・各種 ID** を付け、売上金額を計算する |
-| 手作業は、間違えても気づけない | **気づける仕組み**を入れる: 実行順の誤りを止める／あやしい点は「要確認」として必ず表示する／保存の途中で失敗してもファイルを壊さない |
-
-入力から出力までの流れ:
+## 処理の流れ
 
 ```mermaid
 flowchart LR
@@ -85,43 +71,83 @@ flowchart LR
     MA[(マスタ 5 種)] -.-> S1 & S2 & S3 & S5 & S6
 ```
 
-## 5 分で試す（サンプルデータ）
+卸ごとの違いは入口の変換部品で吸収し、そのあとは全社が同じ一本道を通ります。
+
+## 5 分で試す
 
 必要なもの: Windows、Python 3.10 以降、Excel（結果を開いて見るため）。
 
-1. このリポジトリをダウンロードして、好きな場所に置く。
-2. `setup.bat` をダブルクリック（必要なライブラリ pandas / openpyxl などが入ります。最初の 1 回だけ）。
-3. `run_sample.bat` をダブルクリック。タイトルに `[SAMPLE]` と出た画面が開きます。
-4. **「選択したステップを実行」** を押す。数秒で STEP 0〜7 がすべて「完了」になります。
-5. **「作業フォルダを開く」** を押し、`sales_for_bi.xlsx` を開く。これが BI に取り込む完成ファイルです。
+1. **Python を入れる。** [python.org](https://www.python.org/downloads/) から入手し、インストールの最初の画面で「Add python.exe to PATH」にチェックを入れます。
+2. **このツールを入手する。** [ZIP をダウンロード](https://github.com/Yuki-M0906/sales-report-pipeline/archive/refs/heads/main.zip)して、好きな場所に展開します。
+3. **`setup.bat` をダブルクリックする。** 必要なライブラリが入ります（最初の 1 回だけ）。`Setup finished.` と出れば完了です。
+4. **`run_sample.bat` をダブルクリックする。** タイトルに `[SAMPLE]` と出た画面が開きます。
+5. **「選択したステップを実行」を押す。** 数秒で STEP 0〜7 がすべて「完了」になります。
+6. **「作業フォルダを開く」を押し、`sales_for_bi.xlsx` を開く。** これが BI に取り込む完成ファイルです。
 
-サンプルは 3 社分・52 明細。3 社はわざと形を変えてあります（素直な明細表／表題と合計行のある帳票／店舗 × 商品の横持ち表）。
+> バッチファイルを開くときに Windows の警告が出た場合は、内容（メモ帳で開けます）を確かめたうえで実行を選んでください。
+
+サンプルは 3 社分・52 明細です。3 社はわざと形を変えてあります（素直な明細表／表題と合計行のある帳票／店舗 × 商品の横持ち表）。
 `reset_sample.bat` で、いつでも最初の状態に戻せます。
 
-「要確認」の表示を見てみたいときは、コマンド プロンプトで次を実行してから `run_sample.bat` を起動してください
-（マスタに無い商品、数値でない数量、都道府県の分からない住所を 1 件ずつ混ぜたサンプルになります）。
+<details>
+<summary>「要確認」の表示を見てみたいとき</summary>
+
+展開したフォルダでコマンド プロンプトを開き（エクスプローラーのアドレス欄に `cmd` と入力して Enter）、次を実行してから `run_sample.bat` を起動します。
+マスタに無い商品、数値でない数量、都道府県の分からない住所を 1 件ずつ混ぜたサンプルになります。
 
 ```
 python tools\make_sample_data.py --with-issues
 ```
 
+</details>
+
 ## 自分のデータで使う
 
-1. 仕入先ごとの変換部品を作る（`suppliers/_template.py` をコピーして書く）。
-2. マスタ 5 種を、サンプル（`sample/masters/`）と同じ形で用意する。
-3. `run_gui.bat` で起動し、「設定」タブでフォルダとマスタの場所を指定する。
+役割を 2 つに分けて考えると、進めやすくなります。
 
-くわしくは [流用ガイド](docs/adaptation-guide.md) を見てください。
+| 役割 | やること | 必要な知識 |
+| --- | --- | --- |
+| 導入する人（最初だけ） | 卸ごとの変換部品を書く。マスタ 5 種を決まった見出しに整える。画面の「設定」タブでフォルダとマスタの場所を指定する | Python を少し、Excel |
+| 毎月作業する人 | 届いたファイルを所定のフォルダに置き、画面で実行する。「要確認」に対応する | Excel |
+
+導入の手順は、次のとおりです。くわしくは [流用ガイド](docs/adaptation-guide.md) にあります。
+
+1. サンプルで動きを確かめる。
+2. 卸を 1 社だけ選び、変換部品を書く（`suppliers/_template.py` をコピーする）。
+3. マスタ 5 種を、サンプル（`sample/masters/`）と同じ形で用意する。
+4. `run_gui.bat` で起動し、「設定」タブを埋める。
+5. 1 か月分を、これまでの手作業の結果と突き合わせる。
+6. 卸を 1 社ずつ増やす。
+
+## できること・できないこと
+
+| | できること | できないこと（そのままでは） |
+| --- | --- | --- |
+| 帳票の形 | 卸ごとに違う形を、変換部品で吸収する | 形を自動で推測する（変換部品に明示的に書きます） |
+| 商品の名寄せ | 変換表で標準の名前にそろえる。全角/半角・空白の違いは自動で吸収する | あいまいな一致、コード（JAN など）での照合 |
+| 得意先の名寄せ | 全角/半角・空白の違いを吸収し、マスタの表記にそろえる | 「(株)」と「株式会社」のような別の書き方の吸収（得意先には変換表がありません） |
+| 数量と金額 | 本数で受け取り、売上金額を「本数 × マスタの単価」で計算する | 卸が報告した金額の列を、そのまま通す（列の追加が必要です） |
+| 期間 | 月単位（ファイル名の先頭の年月、または変換部品が返す年月） | 日単位の明細 |
+| 月をまたぐ蓄積 | 毎月の完成ファイルを作る | 過去分との自動の結合（BI 側のフォルダ結合か、全期間の再処理で行います） |
+| 二重の取り込み | 中身が同じファイル、処理済みと同じ名前のファイルを知らせる | 一部だけ重なるファイルの検出 |
+| 規模と使い方 | 数万行まで、1 台の PC で 1 人が月に 1 回 | 数百万行、毎日の自動実行、複数人での同時利用 |
+| 動作環境 | Windows | macOS・Linux（処理本体は動く見込みですが、起動用のファイルと画面は Windows 前提で、確かめていません） |
+
+列の追加や業務ルールの変更は、[流用ガイド](docs/adaptation-guide.md) に手順があります。
+標準の列は、飲料のように「本数・容量・入数」で数える商品を想定した名前になっています。
 
 ## ドキュメント
 
-| 文書 | 内容 |
+| 知りたいこと | 読む文書 |
 | --- | --- |
-| [設計思想](docs/design.md) | 技術の核、設計上の原則とその理由、データの流れ、あえてやらないこと |
-| [使用説明書](docs/user-guide.md) | 画面の見方、毎月の作業の手順、「要確認」「エラー」への対応、出力ファイルの仕様 |
-| [流用ガイド](docs/adaptation-guide.md) | 他の組織で使うための手引き: 変換部品の書き方、マスタの用意、列や業務ルールの変え方、機密情報を混ぜないための注意 |
+| 毎月の操作、「要確認」や「エラー」が出たときの対応、出力ファイルの列 | [使用説明書](docs/user-guide.md) |
+| 自分の組織に合わせる方法（変換部品、マスタ、列の変更、Power BI への取り込み） | [流用ガイド](docs/adaptation-guide.md) |
+| なぜこう作ってあるのか（考え方、設計の原則、あえてやらないこと） | [設計思想](docs/design.md) |
 
-## フォルダ構成
+## くわしい情報
+
+<details>
+<summary>フォルダ構成</summary>
 
 ```
 sales-report-pipeline/
@@ -144,7 +170,10 @@ sales-report-pipeline/
 └─ docs/                        ドキュメント
 ```
 
-## テスト
+</details>
+
+<details>
+<summary>テスト</summary>
 
 ```
 python -m unittest discover -s tests -v
@@ -152,174 +181,27 @@ python -m unittest discover -s tests -v
 
 サンプルを一時フォルダに作って全ステップを実行し、出力を期待値とセル単位（値と型）で比べます。
 期待値は、処理プログラムを使わずに `tools/make_sample_data.py` の中の「元になる事実の表」から組み立てています。
-あわせて、実行順の誤り・二重実行・保存の失敗・壊れた入力ファイルなどで、誤った出力ができないことを確かめます。
+あわせて、実行順の誤り・二重の取り込み・古い完成ファイル・保存の失敗・壊れた入力ファイルなどで、誤った出力ができないことを確かめます。
 
-## 動作環境
+</details>
 
-- Windows（Windows 11 で動作を確認。起動用のバッチファイルと画面は Windows を前提にしています）
+<details>
+<summary>動作環境と処理時間</summary>
+
+- Windows（Windows 11 で動作を確認）
 - Python 3.10 以降、pandas 2.x / 3.x、openpyxl 3.1 以降（`.xls` を変換する場合のみ xlrd）
-- 規模のめやす: 3 万行で全ステップ 2〜3 分（開発に使った PC での実測）
+- 処理時間のめやす: 同梱のサンプルで数秒、3 万行で全ステップ 1〜3 分（開発に使った PC での実測）
+
+</details>
 
 ## おことわり
 
-- これは骨子となる実装です。業務でお使いになる前に、ご自身のデータで結果を必ず検証してください。
+- これは骨子となる実装です。業務で使う前に、ご自身のデータで結果を必ず検証してください。
 - 同梱の「都道府県テーブル」は主な市だけを載せた見本です。実運用では全国の市区町村を用意してください。
+- 質問や不具合の報告は、[Issues](https://github.com/Yuki-M0906/sales-report-pipeline/issues) へお寄せください。実際の取引先名や数値を含むファイルは、貼らないでください。
 
 ## ライセンス
 
-[MIT License](LICENSE) です。利用・改変・再配布・商用利用は自由です。
-著作権表示とライセンス文を残してください。無保証です。
+[MIT License](LICENSE) です。利用・改変・再配布・商用利用は自由です。著作権表示とライセンス文を残してください。無保証です。
 
----
-
-<a id="english"></a>
-
-# Sales Report Pipeline
-
-[日本語](#japanese) | **English**
-
-A small Python tool that turns the **monthly sales reports you receive from several wholesalers — each in a different layout —**
-into **one standard dataset** that a BI tool (Power BI and the like) can analyse as it is.
-
-It runs from a GUI: tick the steps and press one button.
-
-> **What this repository is**
-> It is a **technical skeleton** for the problem of consolidating sales reports: the ideas, plus a minimal implementation you can try on your own PC.
-> All bundled data (wholesalers, customers, products, prices, staff) is **fictional**, and nothing here belongs to any particular organisation.
-> It is published as a starting point for organisations with the same problem, to be filled in with their own wholesalers and master data.
-
-> **Language note**
-> The documentation is bilingual. The GUI, the log messages, the sample data and the column names of the output are in Japanese.
-> The [user guide](docs/user-guide.md#english) has a glossary of the on-screen labels and the columns.
-
-## Does this sound familiar?
-
-This tool is for manufacturers and brand owners who receive monthly sales reports (sell-out / sell-through data)
-from wholesalers, distributors or retailers and consolidate them into one table in Excel.
-
-- Every wholesaler sends a different Excel layout, so each month you delete columns, rename headers and copy-paste everything into one sheet
-- Title rows, total rows and subtotal rows are mixed in, and pasting them as they are breaks the totals
-- You unpivot store × product cross-tab reports into one row per sale
-- Numbers arrive as text, capacities carry units such as "ml", and CSV or legacy .xls files are mixed in
-- The same product is spelled differently by each wholesaler, so VLOOKUP or XLOOKUP fails to match
-- Products or customers missing from the master data silently drop out of the totals
-- The same file has been imported twice and the figures were double-counted
-- Preparing the data for Power BI or Power Query takes time every month
-- The procedure lives in one person's head and a manual, which makes handover difficult
-
-Related terms: consolidating sales reports, merging Excel files with different formats, distributor sales data,
-name matching, inconsistent product names, master data lookup, data cleansing, data preparation for Power BI, pandas, openpyxl.
-
-## Why it was built, and what changed
-
-For a manufacturer or brand owner, its own shipment data shows sales only as far as the wholesaler.
-What happens beyond that point (which store sold which product, and how much) is visible only in the sales reports the wholesalers send.
-Those reports differ in shape from one wholesaler to the next, so every month they had to be consolidated by hand in Excel, following a written procedure.
-The more wholesalers there were, the longer it took, and pasting errors and missing files were hard to notice. This tool was built to replace that manual work.
-
-| Before (manual work in Excel) | With this tool |
-| --- | --- |
-| Delete unneeded columns, rename headers, add file name, month and wholesaler columns, then paste everything together, wholesaler by wholesaler | A converter per wholesaler brings every report into the same shape automatically. Tick the steps and press one button |
-| Fix numbers stored as text and strip units from capacities with find-and-replace | Quantities, capacities and pack sizes are converted to numbers as they are read. Values that cannot be converted are reported as "needs review" |
-| Correct product names by eye and hunt for the rows where VLOOKUP failed | Names are matched against master data and standardised. Only the names that did not match are listed (`unmatched_products.xlsx`) |
-| Pasting errors, missing files and double imports are noticed only later, when the figures do not add up | A wrong order, or running the same step twice, is stopped before it runs, and anything doubtful is always shown as "needs review". The merge is rebuilt from the input folder every time and finished files are moved to another folder, so pasting the same data in twice is unlikely |
-| Only someone who can follow the written procedure can do the work | The steps run from top to bottom on one screen, so the result is the same without memorising the procedure |
-| One more wholesaler means one more manual procedure | Add one converter file. The common steps stay as they are |
-
-As a guide to speed: the bundled sample (three wholesalers, 52 detail rows) takes a few seconds, and 30,000 rows take about 2–3 minutes for all steps (measured on the development PC).
-
-## What it solves
-
-| Problem | How this tool handles it |
-| --- | --- |
-| Every wholesaler uses a different form (header names, title rows, total rows, cross-tab summaries …) | The differences are confined to **small converters (one file per wholesaler)** that bring every report into the same "standard form" |
-| The same product or the same customer is written differently by each wholesaler | Names are matched against master data and **replaced by the standard name** (full-width/half-width and stray spaces are absorbed automatically) |
-| The reports lack what analysis needs: prices, the person in charge, region, IDs | **Prices, department, person in charge, prefecture and IDs** are added from master data, and the sales amount is calculated |
-| Manual work fails silently | **Mechanisms that make mistakes visible**: steps cannot be run in a wrong order, anything doubtful is always shown as "needs review", and a failed save never corrupts a file |
-
-The flow from input to output is shown in the diagram in the Japanese section above (STEP 0 merges the converted reports; STEP 1–7 standardise product names, add customer information and prices, tidy the columns, extract the prefecture, add IDs and create Excel tables; the result is `sales_for_bi.xlsx` with 25 columns plus the master sheets).
-
-## Try it in five minutes (sample data)
-
-Requirements: Windows, Python 3.10 or later, and Excel (to open the result).
-
-1. Download this repository and put it anywhere.
-2. Double-click `setup.bat` (installs pandas, openpyxl and so on; needed once).
-3. Double-click `run_sample.bat`. A window with `[SAMPLE]` in its title opens.
-4. Press the large button **「選択したステップを実行」** (Run the selected steps). Within a few seconds STEP 0–7 all show 「完了」 (Done).
-5. Press **「作業フォルダを開く」** (Open the work folder) and open `sales_for_bi.xlsx`. That is the finished file for the BI tool.
-
-The sample has three wholesalers and 52 detail rows. The three reports deliberately differ in shape: a plain detail table, a form with title rows and a total row, and a store × product cross-tab.
-`reset_sample.bat` puts the sample back to its initial state at any time.
-
-To see what "needs review" looks like, run the following and then start `run_sample.bat`
-(it mixes in one product missing from the master, one non-numeric quantity and one address whose prefecture cannot be determined):
-
-```
-python tools\make_sample_data.py --with-issues
-```
-
-## Use it with your own data
-
-1. Write a converter for each wholesaler (copy `suppliers/_template.py`).
-2. Prepare the five master files in the same form as the samples in `sample/masters/`.
-3. Start with `run_gui.bat` and set the folders and master files on the 「設定」 (Settings) tab.
-
-See the [adaptation guide](docs/adaptation-guide.md#english) for details.
-
-## Documentation
-
-| Document | Contents |
-| --- | --- |
-| [Design](docs/design.md#english) | The core ideas, the design principles and the reasons behind them, the data flow, what is deliberately left out |
-| [User guide](docs/user-guide.md#english) | The screen, the monthly procedure, what to do on "needs review" and "error", the output specification |
-| [Adaptation guide](docs/adaptation-guide.md#english) | How another organisation can use it: writing converters, preparing master data, changing columns and business rules, keeping confidential data out |
-
-## Folder layout
-
-```
-sales-report-pipeline/
-├─ run_gui.bat / run_gui.py     start the GUI (your own settings)
-├─ run_sample.bat               start the GUI (sample data)
-├─ reset_sample.bat             rebuild the sample
-├─ setup.bat / requirements.txt install the required libraries
-├─ LICENSE                      licence (MIT)
-├─ pipeline_app/                the application
-│   ├─ config.py                  settings, discovery of converters
-│   ├─ state.py                   column definitions, stage detection and record
-│   ├─ steps.py                   the processing steps
-│   ├─ runner.py                  step list and execution control
-│   ├─ gui.py                     the GUI
-│   └─ plugin.py                  helpers for converters
-├─ suppliers/                   one converter per wholesaler (process_*.py) and a template
-├─ sample/                      sample inputs, master data, expected output, settings
-├─ tools/make_sample_data.py    builds the sample
-├─ tests/                       automated tests
-└─ docs/                        documentation
-```
-
-## Tests
-
-```
-python -m unittest discover -s tests -v
-```
-
-The tests build the sample in a temporary folder, run every step and compare the output with the expected values cell by cell (value and type).
-The expected values are assembled inside `tools/make_sample_data.py` from the underlying facts, without calling the processing code.
-The tests also check that a wrong step order, a repeated run, a failed save or a broken input file cannot produce a wrong output.
-
-## Environment
-
-- Windows (checked on Windows 11; the batch files and the GUI assume Windows)
-- Python 3.10 or later, pandas 2.x / 3.x, openpyxl 3.1 or later (xlrd only when converting `.xls`)
-- Scale: about 2–3 minutes for all steps on 30,000 rows (measured on the development PC)
-
-## Notes
-
-- This is a skeleton implementation. Verify the results with your own data before using it for real work.
-- The bundled prefecture table lists only major cities as an example. Prepare a nationwide list for real use.
-
-## Licence
-
-[MIT License](LICENSE). You may use, modify, redistribute and use it commercially.
-Keep the copyright notice and the licence text. There is no warranty.
+関連する言葉: 販売実績の集計、実績報告の統合、複数の Excel ファイルの結合、名寄せ、表記ゆれ、マスタ照合、データクレンジング、Power BI の前処理、pandas、openpyxl。

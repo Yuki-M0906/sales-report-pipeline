@@ -1,29 +1,32 @@
-# 使用説明書 / User Guide
+# 使用説明書
 
-<a id="japanese"></a>
+**日本語** | [English](user-guide.en.md) ／ [README に戻る](../README.md)
 
-**日本語** | [English](#english)
+毎月の作業を、画面の操作に沿って説明します。Python の知識は要りません。
 
-毎月の作業を、画面の操作に沿って説明します。
-はじめての方は、まず同梱のサンプルで「2. サンプルで動かしてみる」までを試してください。
+| いまの状況 | 読むところ |
+| --- | --- |
+| はじめて使う | [1. 準備](#1-準備最初の-1-回だけ) → [2. サンプルで動かしてみる](#2-サンプルで動かしてみる) |
+| 毎月の作業をする | [4. 毎月の作業](#4-毎月の作業) |
+| 画面に「要確認」と出た | [5. 「要確認」が出たら](#5-要確認が出たら) |
+| 「エラー」「実行できません」と出た | [6. 「エラー」「実行できません」が出たら](#6-エラー実行できませんが出たら) |
+| マスタやファイルを直したので、やり直したい | [7. やり直しのルール](#7-やり直しのルール) |
+| 出力の列の意味を知りたい、Power BI に取り込みたい | [8. 出力ファイルの仕様](#8-出力ファイルの仕様) → [9. Power BI に取り込む](#9-power-bi-に取り込む) |
+| うまく起動しない | [11. 困ったときは](#11-困ったときは) |
 
-- [1. 準備（最初の 1 回だけ）](#1-準備最初の-1-回だけ)
-- [2. サンプルで動かしてみる](#2-サンプルで動かしてみる)
-- [3. 画面の見方](#3-画面の見方)
-- [4. 毎月の作業](#4-毎月の作業)
-- [5. 「要確認」が出たら](#5-要確認が出たら)
-- [6. 「エラー」「実行できません」が出たら](#6-エラー実行できませんが出たら)
-- [7. やり直しのルール](#7-やり直しのルール)
-- [8. 出力ファイルの仕様](#8-出力ファイルの仕様)
-- [9. 作業フォルダにできるファイル](#9-作業フォルダにできるファイル)
-- [10. 困ったときは](#10-困ったときは)
+そのほかの章: [3. 画面の見方](#3-画面の見方) ／ [10. 作業フォルダにできるファイル](#10-作業フォルダにできるファイル)
+
+自分の組織のデータに合わせる方法（変換部品やマスタの用意）は、[流用ガイド](adaptation-guide.md) にあります。
 
 ---
 
 ## 1. 準備（最初の 1 回だけ）
 
-1. **Python を入れる。** Python 3.10 以降が必要です。インストール時に「Add python.exe to PATH」にチェックを入れてください。
-2. **ライブラリを入れる。** フォルダの中の `setup.bat` をダブルクリックします。黒い画面に `Setup finished.` と出れば完了です。
+1. **Python を入れる。** Python 3.10 以降が必要です。[python.org](https://www.python.org/downloads/) から入手し、インストールの最初の画面で「Add python.exe to PATH」にチェックを入れてください。
+2. **このツールを入手する。** GitHub のページの「Code」→「Download ZIP」でダウンロードし、好きな場所に展開します。
+3. **ライブラリを入れる。** フォルダの中の `setup.bat` をダブルクリックします。黒い画面に `Setup finished.` と出れば完了です。
+
+バッチファイルを開くときに Windows の警告が出た場合は、内容（メモ帳で開けます）を確かめたうえで実行を選んでください。
 
 起動用のファイルは 2 つあります。
 
@@ -90,6 +93,19 @@ STEP 8 だけは、最初はチェックが外れています。出力を確か�
 
 ## 4. 毎月の作業
 
+全体の流れは次のとおりです。慣れれば、手順 1・4・6・7・8 だけで済みます。
+
+| 手順 | すること | 必要なとき |
+| --- | --- | --- |
+| 1 | 仕入先のファイルを入力フォルダに置く | 毎月 |
+| 2 | xlsx でないファイルを変換する | csv や xls で届いたとき |
+| 3 | 件数を確かめる | 置いた数が多いとき |
+| 4 | STEP 0〜7 を実行する | 毎月 |
+| 5 | 確認の画面に答える | 「要確認」が出たとき |
+| 6 | 出力を確かめる | 毎月 |
+| 7 | BI 用のフォルダへコピーし、BI に取り込む | 毎月 |
+| 8 | 後処理（STEP 8）を実行する | 毎月 |
+
 ### 手順 1: 仕入先のファイルを置く
 
 各仕入先から届いたファイルを、それぞれの入力フォルダに置きます。
@@ -108,6 +124,7 @@ STEP 8 だけは、最初はチェックが外れています。出力を確か�
 この 6 桁が「計上月」になります。年月が無いファイルは取り込まれますが、計上月が空になり「要確認」と表示されます。
 
 同じ仕入先のファイルを複数置いてもかまいません（2 か月分をまとめて処理する、など）。
+ただし、**同じファイルを 2 つ置くと、その分が二重に集計されます**。中身がまったく同じファイルと、処理済み（`processed`）と同じ名前のファイルは、STEP 0 が「要確認」として知らせます。
 
 ### 手順 2: xlsx でないファイルを変換する（必要なときだけ）
 
@@ -150,14 +167,19 @@ STEP 8 だけは、最初はチェックが外れています。出力を確か�
 - 行数が、想定とかけ離れていないか（実行ログの STEP 0 に、仕入先ごとの取り込み行数が出ています）
 - 「計上月」が今月になっているか
 - 「売上金額」が空の行が、想定より多くないか（価格が付かなかった行です）
+- `unmatched_customers.xlsx` ができていないか（顧客マスタに無かった得意先の一覧です。これらの行は、企業名が「(空白)」、担当が空になります。画面の「要確認」には出ないので、ここで確かめます）
 
-### 手順 7: BI に取り込む
+### 手順 7: BI 用のフォルダへコピーし、BI に取り込む
 
-`sales_for_bi.xlsx` を BI ツールに取り込みます。各シートはテーブルになっており、`Data_売上データ`、`Data_商品マスタ` などの名前で参照できます。
+`sales_for_bi.xlsx` を、**BI ツールが参照する決まったフォルダ**へコピーします。月が分かる名前にしておくと、過去の月と並べて蓄積できます（例: `sales_for_bi_202610.xlsx`）。
+
+作業フォルダの `sales_for_bi.xlsx` を BI から直接参照するのは避けてください。次の手順 8 で `backup` フォルダへ移るため、BI が元のファイルを見失います。
+
+取り込みの操作は [9. Power BI に取り込む](#9-power-bi-に取り込む) にあります。
 
 ### 手順 8: 後処理（STEP 8）を実行する
 
-取り込みが済んだら、**「すべて外す」** を押してから STEP 8 だけにチェックを入れ、実行します。確認の画面が出ます。
+コピーが済んだら、**「すべて外す」** を押してから STEP 8 だけにチェックを入れ、実行します。確認の画面が出ます。
 
 ![後処理の確認](images/dialog_step8.png)
 
@@ -180,12 +202,15 @@ STEP 8 だけは、最初はチェックが外れています。出力を確か�
 | --- | --- | --- |
 | STEP 0 | 取り込めなかったファイルがある | 実行ログに理由が出ています。見出しが変わっていないか、ファイルが壊れていないかを確かめます。仕入先が様式を変えた場合は、変換部品の修正が必要です |
 | STEP 0 | 入力ファイルが無かった仕入先がある | 今月その仕入先の報告が無いなら問題ありません。あるはずなら、置き場所とファイルの種類（xlsx か）を確かめます |
+| STEP 0 | 入力フォルダに xlsx 以外のファイルがある | csv や xls のままです。「前処理」で xlsx に変換してから、STEP 0 をやり直します |
 | STEP 0 | ファイル名の先頭が年月 6 桁になっていない | ファイル名を `202610_…` の形に直して、STEP 0 からやり直します |
+| STEP 0 | 中身が同じファイルがある | 同じファイルを 2 つ置いています（両方とも取り込まれ、数量が二重になっています）。片方を入力フォルダから除き、STEP 0 からやり直します |
+| STEP 0 | 同じ名前のファイルが processed フォルダにある | すでに処理した月を、もう一度取り込んでいる可能性があります。訂正版が届いた場合など、意図したものならそのまま進めます。BI 側に前回の分が残っていれば、差し替えます |
 | STEP 1 | 商品マスタに無い商品名がある | 「未一致の商品名リスト」ボタンで一覧を開きます。**新しい書き方**なら商品マスタの「変換表」に、**新しい商品**なら「標準商品」・価格マスタ・ID マスタに追加して、STEP 0 からやり直します |
 | STEP 2 | 顧客マスタで同じ得意先の内容が食い違っている | 顧客マスタの重複を整理します（上にある行が使われています） |
 | STEP 3 | 価格マスタに数値でない価格がある | 価格マスタを直します。その商品の価格と売上金額は空になっています |
 | STEP 3 | 仕切が付かなかった商品がある | 価格マスタにその商品を追加します |
-| STEP 4 | 数値として読めない値があった | 元のファイルの数量・容量の欄を確かめます。その値は空になっています |
+| STEP 4 | 数値として読めない値があった | どの列の、どのファイルの、どの値かが表示されます。元のファイルのその欄を確かめます。その値は空になっています |
 | STEP 5 | 都道府県が分からない住所がある | 都道府県テーブルの「市区町村」シートに、その市区町村を追加します |
 | STEP 6 | ID を付けられなかった値がある | ID マスタの該当するシートに追加します |
 | STEP 6 | ID マスタで、同じ値に別々の ID が登録されている | ID マスタの重複を整理します（上にある行が使われています） |
@@ -212,6 +237,7 @@ STEP 8 だけは、最初はチェックが外れています。出力を確か�
 | すでに STEP 4 (最終調整) まで済んでいます | 済んだファイルに同じ処理を重ねることはできません。やり直すなら STEP 0 から実行します |
 | STEP 1 (商品名の標準化) がまだ実行されていません | STEP 1 を飛ばしています。STEP 1 も選んで実行します |
 | STEP 4 の前に STEP 2 … を実行してください | 顧客情報か価格がまだ付いていません |
+| sales_for_bi.xlsx は、いまの sales_work.xlsx より前に作られた古い内容のままです | 完成ファイルを作ったあとで、STEP 0〜5 をやり直しています。このままでは古い完成ファイルが使われてしまうので、STEP 6 と STEP 7 も実行します |
 | 処理対象の仕入先が 1 つも選択されていません | 「設定」タブで仕入先にチェックを入れます |
 
 ### 「エラー」
@@ -226,6 +252,7 @@ STEP 8 だけは、最初はチェックが外れています。出力を確か�
 | ファイルを保存できません。Excel で開いていないか確認してください | 出力ファイルやマスタを Excel で開いたままにしていないか確かめ、閉じてからもう一度実行します |
 | 〜 に「〜」シートがありません ／ 必要な列がありません | マスタのシート名か見出しが変わっています。サンプルのマスタと見比べて直します |
 | 統合できるデータがありませんでした | 入力フォルダに xlsx が 1 つもありません。置き場所とサブフォルダ名を確かめます |
+| 取り込めたファイルが 1 つもありませんでした | ファイルはありましたが、すべて読み込めませんでした。実行ログの「注意:」の行に、ファイルごとの理由が出ています。仕入先が様式を変えたか、変換部品に誤りがあります |
 | 必要なライブラリ「〜」が入っていません | `setup.bat` を実行します |
 | 予期しないエラーが発生しました | **「ログをコピー」** を押し、内容をそのまま管理者に送ってください |
 
@@ -242,6 +269,8 @@ STEP 8 だけは、最初はチェックが外れています。出力を確か�
 | 都道府県テーブルを直した | STEP 5 から実行する |
 | ID マスタを直した | STEP 6 から実行する |
 | 迷ったとき | **STEP 0〜7 を全部**実行する（いちばん確実で、数万行でも数分です） |
+
+途中のステップからやり直したときは、**必ず STEP 7 まで**実行してください。STEP 0〜5 をやり直すと、前に作った完成ファイルは古くなります（古いまま STEP 7・8 を実行しようとすると、実行前に止まります）。
 
 STEP 0 は、入力フォルダにあるファイルから作業ファイルを作り直します。何度実行しても同じ結果になります。
 ただし、**STEP 8 を実行したあと**は入力ファイルが `processed` に移っています。やり直すときは、ファイルを `input` に戻してください。
@@ -278,12 +307,60 @@ STEP 0 は、入力フォルダにあるファイルから作業ファイルを�
 | X | 担当者ID | | ID マスタ「担当者マスタ」 |
 | Y | 業態 | 飲食店・小売店などの区分 | 仕入先のファイル |
 
-分からなかった値は、**空のセル**になります（0 や「不明」は入れません）。
+値の入り方:
+
+| 列 | 入り方 |
+| --- | --- |
+| 計上月 | **整数**（202610）。日付ではありません。月の並びや表示名は、カレンダーマスタと結んで使います |
+| 容量・入数・販売本数・上代・仕切・売上金額・年度 | 数値 |
+| 各 ID | ID マスタに書かれているとおり（文字でも数値でも、そのまま） |
+| 分からなかった値 | **空のセル**（0 や「不明」は入れません）。企業名だけは「(空白)」という文字が入ります |
 
 同じファイルに、ID マスタの 7 つのシート（商品マスタ／都道府県マスタ／エリアマスタ／卸マスタ／部署マスタ／担当者マスタ／カレンダーマスタ）がそのまま入ります。
-BI 側では、売上データの各 ID とマスタの ID を結びます。
+どのシートも Excel のテーブルになっており、`Data_売上データ`、`Data_商品マスタ` のように `Data_<シート名>` という名前で参照できます。
 
-## 9. 作業フォルダにできるファイル
+## 9. Power BI に取り込む
+
+ここでは Power BI Desktop を例にします（メニューの名前は、版によって少し違うことがあります）。ほかの BI ツールでも、考え方は同じです。
+
+### 9.1 置き場所を決める
+
+BI が参照するフォルダを 1 つ決め、毎月の完成ファイルを月の名前を付けてコピーします（[4 章の手順 7](#手順-7-bi-用のフォルダへコピーしbi-に取り込む)）。
+
+```
+<BI 用のフォルダ>/
+  ├─ sales_for_bi_202609.xlsx
+  ├─ sales_for_bi_202610.xlsx
+  └─ ...
+```
+
+### 9.2 最初の 1 回だけ行う設定
+
+1. **売上データを、フォルダごと取り込む。** 「データを取得」→「フォルダー」で BI 用のフォルダを選び、「データの結合と変換」を選びます。結合する対象を聞かれたら、テーブル `Data_売上データ` を選びます。これで、フォルダ内の全ファイルの売上データが 1 つの表になります。
+2. **マスタを取り込む。** 「データを取得」→「Excel ブック」で最新の完成ファイルを選び、`Data_商品マスタ` などのマスタのテーブルを選びます。
+3. **リレーションシップを作る。** 売上データ（多）とマスタ（1）を、次の列で結びます。
+
+| 売上データの列 | マスタのテーブル | マスタの列 |
+| --- | --- | --- |
+| 商品ID | Data_商品マスタ | 商品ID |
+| 都道府県ID | Data_都道府県マスタ | 都道府県ID |
+| エリアID | Data_エリアマスタ | エリアID |
+| 卸ID | Data_卸マスタ | 卸ID |
+| 担当部署ID | Data_部署マスタ | 担当部署ID |
+| 担当者ID | Data_担当者マスタ | 担当者ID |
+| 計上月 | Data_カレンダーマスタ | 計上月 |
+
+### 9.3 毎月の更新
+
+BI 用のフォルダに今月のファイルを足して、Power BI で「更新」を押します。フォルダごと取り込んでいるので、ファイルが増えた分だけ売上データが増えます。
+
+気をつける点:
+
+- **同じ月のファイルを 2 つ置かない。** 訂正版を作り直したときは、古いファイルを置き換えます。両方あると、その月が二重になります。
+- **マスタは、参照しているファイルを新しいものに差し替える。** マスタのテーブルを特定のファイルから取り込んでいる場合、商品や担当者が増えた月は、そのファイルを最新の完成ファイルで置き換えます。
+- **マスタを直したら、過去の月にも反映するかを決める。** 完成ファイルは作った時点のマスタで加工されています。過去の月にも反映したい場合は、[流用ガイドの 7 章](adaptation-guide.md#7-月をまたいで蓄積する) の「全期間を処理し直す」方法を使います。
+
+## 10. 作業フォルダにできるファイル
 
 | ファイル | 内容 |
 | --- | --- |
@@ -295,7 +372,7 @@ BI 側では、売上データの各 ID とマスタの ID を結びます。
 | `logs/` | 実行ログ（1 日 1 ファイル） |
 | `backup/<日時>/` | STEP 8 で移された成果物 |
 
-## 10. 困ったときは
+## 11. 困ったときは
 
 | 症状 | 確かめること |
 | --- | --- |
@@ -303,319 +380,5 @@ BI 側では、売上データの各 ID とマスタの ID を結びます。
 | 仕入先の件数が「フォルダなし」になる | `<ルート>/<仕入先名>/<サブフォルダ名>/` の形になっているか。フォルダの名前は、画面に出ている仕入先名と**1 文字も違わない**ようにします（全角/半角にも注意） |
 | 件数が 0 件になる | ファイルが `.xlsx` か。`.csv` や `.xls` なら前処理で変換します |
 | 処理が終わらない | 行数が多いと、1 ステップに数十秒かかります。画面下の表示が「実行中…」なら動いています |
+| バッチファイルを開くと Windows の警告が出る | インターネットから入手したファイルに出る警告です。内容を確かめたうえで実行を選びます |
 | 管理者に問い合わせたい | **「ログをコピー」** を押すと、実行ログ全体がコピーされます。メールやチャットにそのまま貼り付けてください |
-
----
-
-<a id="english"></a>
-
-# User Guide
-
-[日本語](#japanese) | **English**
-
-This guide follows the monthly work on screen.
-If you are new, try the bundled sample first, up to "E2. Run the sample".
-
-The GUI and its messages are in Japanese. Section E3 lists the on-screen labels with their English meaning,
-and the screenshots are the same ones used in the Japanese part above.
-
-- [E1. Setup (once)](#e1-setup-once)
-- [E2. Run the sample](#e2-run-the-sample)
-- [E3. The screen and its labels](#e3-the-screen-and-its-labels)
-- [E4. The monthly procedure](#e4-the-monthly-procedure)
-- [E5. When a step "needs review"](#e5-when-a-step-needs-review)
-- [E6. When you see "error" or "cannot run"](#e6-when-you-see-error-or-cannot-run)
-- [E7. Rules for running again](#e7-rules-for-running-again)
-- [E8. The output file](#e8-the-output-file)
-- [E9. Files created in the work folder](#e9-files-created-in-the-work-folder)
-- [E10. Troubleshooting](#e10-troubleshooting)
-
-## E1. Setup (once)
-
-1. **Install Python** 3.10 or later. Tick "Add python.exe to PATH" in the installer.
-2. **Install the libraries.** Double-click `setup.bat`. It is done when the console shows `Setup finished.`
-
-There are two launchers.
-
-| File | Settings used | When to use |
-| --- | --- | --- |
-| `run_sample.bat` | The bundled sample (`sample/pipeline_config.json`) | To see how it works, or to practise |
-| `run_gui.bat` | Your own settings (`pipeline_config.json`) | Real work |
-
-When started with the sample, the window title shows `[SAMPLE]`, so that it is not mistaken for the real one.
-
-## E2. Run the sample
-
-1. Double-click `run_sample.bat`.
-2. Check that STEP 0–7 are ticked on the left and press **「選択したステップを実行」** (Run the selected steps).
-3. Within a few seconds every step shows a green **「完了」** (Done).
-
-![All steps done](images/run_done.png)
-
-4. Press **「作業フォルダを開く」** (Open the work folder). `sales_for_bi.xlsx` is the finished file: a 「売上データ」 (sales data) sheet with 52 rows and 25 columns, plus the master sheets.
-
-Double-click `reset_sample.bat` to put the sample back to its initial state.
-
-## E3. The screen and its labels
-
-### E3.1 The 「実行」 (Run) tab
-
-![Run tab](images/run_initial.png)
-
-| No. | Part | Description |
-| --- | --- | --- |
-| ① | 処理ステップ (Steps) | The ticked steps run from top to bottom. The result of each appears on its right |
-| ② | 選択したステップを実行 (Run the selected steps) | Runs the ticked steps |
-| ③ | 現在のステップ終了後に中止 (Stop after the current step) | Available only while running. It stops **after the current step finishes**, so no file is cut off halfway |
-| ④ | Tool buttons | 作業フォルダを開く (Open the work folder) / 未一致の商品名リスト (Open the list of unmatched products) / 前処理: csv/xls → xlsx 変換… (Convert csv/xls to xlsx) / ログをコピー (Copy the log) / ログを消去 (Clear the log) |
-| ⑤ | 実行ログ (Log) | Progress. Red is an error, brown a caution, green a completion. The same text is saved under `logs` in the work folder |
-
-Result labels: 実行中… (Running) / 完了 (Done) / 要確認 (Needs review) / エラー (Error) / 未実行 (Not run).
-The two small buttons under the step list are 「0〜7 を選択」 (Select 0–7) and 「すべて外す」 (Clear all).
-
-| Step (on screen) | What it does | Master used |
-| --- | --- | --- |
-| STEP 0 データ統合 (Merge) | Converts each wholesaler's files to the standard form and merges them | — |
-| STEP 1 商品名の標準化 (Standardise product names) | Replaces product names with standard names; lists names missing from the master | Product master |
-| STEP 2 顧客情報の付与 (Add customer information) | Adds company, department and person in charge | Customer master |
-| STEP 3 価格の付与 (Add prices) | Adds list price and wholesale price | Price master |
-| STEP 4 最終調整 (Final adjustment) | Calculates sales amount, fiscal year and product class; arranges 17 columns | — |
-| STEP 5 都道府県の抽出 (Extract prefecture) | Extracts prefecture and Tokyo ward/city from the address | Prefecture table |
-| STEP 6 ID の付与 (Add IDs) | Adds six ID columns and creates the finished file `sales_for_bi.xlsx` | ID master |
-| STEP 7 テーブル設定 (Create tables) | Turns every sheet into an Excel table (so the BI tool can refer to it by name) | — |
-| STEP 8 後処理 (Clean up) | Moves the input files to `processed` and the outputs to `backup` | — |
-
-Only STEP 8 is unticked at first, because it is run after the output has been checked.
-
-### E3.2 The 「設定」 (Settings) tab
-
-![Settings tab](images/settings.png)
-
-| No. | Item | Description |
-| --- | --- | --- |
-| ① | 作業フォルダ (出力先) — Work folder | Where the work file, the finished file and the logs are created |
-| ② | 入力データのルートフォルダ — Input root folder / 仕入先フォルダ内の入力サブフォルダ名 — Input subfolder name | Put each wholesaler's files in `<root>/<wholesaler name>/<subfolder>/`. The subfolder is normally `input` |
-| ③ | Master files | 商品マスタ (Product master) / 顧客マスタ (Customer master) / 価格マスタ (Price master) / 都道府県テーブル (Prefecture table) / ID マスタ (ID master) |
-| ④ | 処理対象の仕入先 — Wholesalers to process | An unticked wholesaler is skipped. The number after each name is the count of files in its input folder (「フォルダなし」 means the input folder was not found). 「入力ファイル件数を再確認」 recounts the files |
-| ⑤ | 設定を保存 — Save settings | Settings are also saved automatically when you press Run and when you close the window |
-
-## E4. The monthly procedure
-
-### Step 1: Place the wholesalers' files
-
-Put each wholesaler's file in its input folder.
-
-```
-<input root>/
-  ├─ <wholesaler A>/
-  │    ├─ input/        ← put this month's file here
-  │    └─ processed/    ← processed files are moved here (created automatically)
-  ├─ <wholesaler B>/
-  │    └─ input/
-  └─ ...
-```
-
-**Start each file name with the six-digit year and month and an underscore**, for example `202610_<wholesaler>.xlsx`.
-Those six digits become the month of the data. A file without them is still merged, but its month is blank and the step shows "needs review".
-
-Several files for one wholesaler are fine (two months at once, for example).
-
-### Step 2: Convert files that are not xlsx (only when needed)
-
-Only `.xlsx` files are merged. For `.csv`, `.xls` or `.xlsm`, press **「前処理: csv/xls → xlsx 変換…」** and choose the input root folder.
-
-![Conversion confirmation](images/dialog_convert.png)
-
-- Subfolders are included.
-- The original files are not deleted; they are moved to a `converted_originals` folder next to them.
-- Existing `.xlsx` files are not touched. If an `.xlsx` of the same name already exists, the file is not converted and you are told.
-
-### Step 3: Check the counts
-
-Open the Settings tab and press **「入力ファイル件数を再確認」** (Recount input files).
-Check that the count for each wholesaler matches the files you placed.
-
-### Step 4: Run STEP 0–7
-
-On the Run tab make sure STEP 0–7 are ticked (「0〜7 を選択」 does it in one click) and press the Run button.
-
-- If every step shows 「完了」, go to Step 6.
-- If a confirmation dialog appears, see Step 5.
-
-### Step 5: Answer the confirmation dialog
-
-When something should be checked, a dialog like this appears.
-
-![Confirmation dialog](images/dialog_confirm.png)
-
-This example says: "1 product name is not in the product master (written to unmatched_products.xlsx). If you continue, these products get no price and no ID. Adding them to the product master and starting again from STEP 0 is the safe way. Continue to the next step?"
-
-- **「はい」 (Yes)** continues to the next step.
-- **「いいえ」 (No)** stops there, so that you can correct the master and run again.
-
-[E5](#e5-when-a-step-needs-review) lists what to do in each case. If in doubt, answer No and look at the details.
-
-### Step 6: Check the output
-
-Press 「作業フォルダを開く」 and open `sales_for_bi.xlsx`. At the very least, check:
-
-- that the number of rows is plausible (the log of STEP 0 shows the rows merged per wholesaler)
-- that 「計上月」 (month) is the month you expect
-- that there are not more rows with a blank 「売上金額」 (sales amount) than you expect — those are rows that got no price
-
-### Step 7: Load it into the BI tool
-
-Load `sales_for_bi.xlsx`. Every sheet is an Excel table, named `Data_売上データ` (sales data), `Data_商品マスタ` (product master) and so on.
-
-### Step 8: Run the clean-up (STEP 8)
-
-After loading, press 「すべて外す」 (Clear all), tick only STEP 8 and run it. A confirmation dialog appears.
-
-![Clean-up confirmation](images/dialog_step8.png)
-
-On 「はい」 (Yes):
-
-- the input files merged in this run are moved to each wholesaler's `processed` folder;
-- `sales_work.xlsx`, `sales_for_bi.xlsx` and the other outputs are moved to `backup/<date and time>/` in the work folder.
-
-The input folders are then empty and ready for next month.
-Files that arrived after the merge, or that could not be read, are **left where they are**, and you are told.
-
-## E5. When a step "needs review"
-
-"Needs review" (要確認) means **the step ran to the end, but there is something a person should check.**
-The details appear in the log after 「△ 確認」.
-
-![A run with steps needing review](images/run_warn.png)
-
-| Step | What is reported | What to do |
-| --- | --- | --- |
-| STEP 0 | A file could not be merged | The log gives the reason. Check whether the headers changed or the file is damaged. If the wholesaler changed its form, the converter must be updated |
-| STEP 0 | A wholesaler had no input file | Fine if there is no report from that wholesaler this month. Otherwise check the folder and the file type (xlsx?) |
-| STEP 0 | A file name does not start with six digits | Rename it to `202610_…` and start again from STEP 0 |
-| STEP 1 | Product names missing from the product master | Open the list with 「未一致の商品名リスト」. For a **new spelling**, add it to the 「変換表」 (conversion table) sheet; for a **new product**, add it to 「標準商品」 (standard products), the price master and the ID master. Then start again from STEP 0 |
-| STEP 2 | The same customer appears twice in the customer master with different contents | Tidy the duplicates (the upper row is the one used) |
-| STEP 3 | A price in the price master is not a number | Correct the price master. That product's price and sales amount are blank |
-| STEP 3 | A product got no wholesale price | Add the product to the price master |
-| STEP 4 | A value could not be read as a number | Check the quantity or capacity in the original file. The value is blank in the output |
-| STEP 5 | The prefecture of an address is unknown | Add the municipality to the 「市区町村」 (municipalities) sheet of the prefecture table |
-| STEP 6 | A value got no ID | Add it to the relevant sheet of the ID master |
-| STEP 6 | The ID master has two different IDs for the same value | Tidy the duplicates (the upper row is the one used) |
-| STEP 7 | A sheet without data rows was not made into a table | That sheet of the ID master has only a header. Fill it in and run from STEP 6 |
-| STEP 8 | A file was saved under another name because one already existed | Check whether the same month was processed twice |
-| STEP 8 | Files were left in the input folder | They were not part of this merge. Process them next time, or remove them by hand |
-| STEP 8 | No input file was moved because there is no record of STEP 0 | The tool cannot tell which files were merged (STEP 8 was run twice, or the record file was deleted). Check the input folders and move the finished files to `processed` by hand |
-
-**After correcting a master, starting again from STEP 0 is the safe way.**
-If you want to go on this month even though a few products have no price, answer Yes; those rows are output with a blank price and a blank sales amount.
-
-## E6. When you see "error" or "cannot run"
-
-### 「実行できません」 (Cannot run)
-
-Shown immediately after pressing Run. **Nothing has been executed yet.**
-
-![Cannot run](images/dialog_blocked.png)
-
-This example says: "STEP 2: sales_work.xlsx has already finished STEP 4 (final adjustment). To redo STEP 2, run from STEP 0."
-
-| Message (meaning) | What it means and what to do |
-| --- | --- |
-| "…" was not found | A folder or master file location is wrong. Check the Settings tab |
-| The work folder has no sales_work.xlsx | STEP 0 has not been run. Run from STEP 0 |
-| Already finished STEP 4 (final adjustment) | The same processing cannot be applied twice to a finished file. Start again from STEP 0 |
-| STEP 1 (standardise product names) has not been run | STEP 1 was skipped. Select STEP 1 as well |
-| Run STEP 2 … before STEP 4 | Customer information or prices have not been added yet |
-| No wholesaler is selected | Tick the wholesalers on the Settings tab |
-
-### 「エラー」 (Error)
-
-Shown when a step cannot continue. The run stops at that step and the later steps show 「未実行」 (Not run).
-The work file and the finished file remain **as they were before that step.**
-
-![Error](images/run_error.png)
-
-| Message (meaning) | What to do |
-| --- | --- |
-| The file cannot be saved; check whether it is open in Excel | Close the output file or the master in Excel and run again |
-| A sheet or a required column is missing from a master | A sheet name or a header in the master has changed. Compare with the sample master and correct it |
-| There was no data to merge | No xlsx file is in any input folder. Check the location and the subfolder name |
-| A required library is not installed | Run `setup.bat` |
-| An unexpected error occurred | Press **「ログをコピー」** (Copy the log) and send the text to whoever maintains the tool |
-
-After removing the cause, select **the step that failed and the steps after it** and run; the work continues from there.
-
-## E7. Rules for running again
-
-| Situation | What to do |
-| --- | --- |
-| An input file was replaced or added | Start again from STEP 0 |
-| The product master was corrected | Start again from STEP 0 (before STEP 4, re-running STEP 1 and STEP 3 also works; re-running STEP 1 removes the prices already added) |
-| The customer or price master was corrected (before STEP 4) | Run from STEP 2 or STEP 3 |
-| The customer or price master was corrected (after STEP 4) | Start again from STEP 0 |
-| The prefecture table was corrected | Run from STEP 5 |
-| The ID master was corrected | Run from STEP 6 |
-| Not sure | Run **all of STEP 0–7** (the surest way; a few minutes even for tens of thousands of rows) |
-
-STEP 0 rebuilds the work file from the files in the input folders, and gives the same result every time.
-**After STEP 8**, however, the input files are in `processed`; move them back to `input` before starting again.
-
-## E8. The output file
-
-The 「売上データ」 (sales data) sheet of `sales_for_bi.xlsx` (table name `Data_売上データ`). One row is one wholesaler, one month, one customer and one product.
-
-| Col | Header | Meaning | Source |
-| --- | --- | --- | --- |
-| A | 卸名 | Wholesaler | `SUPPLIER_NAME` of the converter |
-| B | 計上月 | Month (e.g. 202610) | First six digits of the file name |
-| C | 担当部署 | Department in charge | Customer master |
-| D | 担当者 | Person in charge | Customer master |
-| E | 得意先名称 | Customer (store) name, in the master's spelling when matched | Wholesaler's file |
-| F | 企業名 | Company the customer belongs to; 「(空白)」 (blank) if unknown | Customer master |
-| G | 商品名称 | Standard product name | Wholesaler's file + product master |
-| H | 容量 | Capacity in ml ("1.8L" → 1800) | Wholesaler's file |
-| I | 入数 | Units per case | Wholesaler's file |
-| J | 上代 | List price | Price master |
-| K | 販売本数 | Quantity sold (units) | Wholesaler's file |
-| L | 仕切 | Wholesale price | Price master |
-| M | 売上金額 | Sales amount = quantity × wholesale price | Calculated |
-| N | 年度 | Fiscal year (the year of the month, by default) | Calculated |
-| O | 商品区分 | Product class: 「通常商品」 (regular) or 「終売商品」 (discontinued — the product name contains 「終売」) | Calculated |
-| P | 住所 | Customer address | Wholesaler's file |
-| Q | 都道府県 | Prefecture extracted from the address | Address + prefecture table |
-| R | 都内区分 | Ward or city, for addresses in Tokyo | Address + prefecture table |
-| S | 商品ID | Product ID | ID master, sheet 「商品マスタ」 |
-| T | 都道府県ID | Prefecture ID | ID master, sheet 「都道府県マスタ」 |
-| U | エリアID | Area ID for the Tokyo ward/city | ID master, sheet 「エリアマスタ」 |
-| V | 卸ID | Wholesaler ID | ID master, sheet 「卸マスタ」 |
-| W | 担当部署ID | Department ID | ID master, sheet 「部署マスタ」 |
-| X | 担当者ID | Person ID | ID master, sheet 「担当者マスタ」 |
-| Y | 業態 | Business type (restaurant, retailer …) | Wholesaler's file |
-
-A value that could not be determined is an **empty cell** (never 0 or "unknown").
-
-The same file also contains the seven sheets of the ID master as they are
-(product, prefecture, area, wholesaler, department, person and calendar masters).
-In the BI tool, relate each ID in the sales data to the ID in its master.
-
-## E9. Files created in the work folder
-
-| File | Contents |
-| --- | --- |
-| `sales_work.xlsx` | The work file, processed in turn by STEP 0–5 |
-| `sales_for_bi.xlsx` | **The finished file**, to be loaded into the BI tool |
-| `unmatched_products.xlsx` | Product names missing from the product master (not created if there are none) |
-| `unmatched_customers.xlsx` | Customers missing from the customer master (not created if there are none) |
-| `pipeline_state.json` | Record of progress. Do not edit it by hand |
-| `logs/` | Logs (one file per day) |
-| `backup/<date and time>/` | Outputs moved by STEP 8 |
-
-## E10. Troubleshooting
-
-| Symptom | Check |
-| --- | --- |
-| Nothing happens when a batch file is double-clicked | Look for `startup_error.log` in the same folder. If Python is not installed, install it and run `setup.bat` |
-| A wholesaler shows 「フォルダなし」 (no folder) | The path must be `<root>/<wholesaler name>/<subfolder>/`, and the folder name must match the name on screen **exactly** (mind full-width and half-width characters) |
-| The count is 0 | Is the file `.xlsx`? Convert `.csv` and `.xls` first |
-| It does not finish | A step can take tens of seconds on many rows. If the bottom line says 「実行中…」 (Running), it is working |
-| You need to ask for help | Press **「ログをコピー」** (Copy the log) and paste the whole log into your mail or chat |

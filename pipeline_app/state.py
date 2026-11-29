@@ -180,7 +180,7 @@ def actual_state(work_dir):
     """作業フォルダの現在の状態を調べる。"""
     work = Path(work_dir)
     saved = load_state(work)
-    state = {"work": None, "output": None, "step1": None}
+    state = {"work": None, "output": None, "step1": None, "output_fresh": None}
     path = work / WORK_FILE
     if path.exists():
         state["work"] = work_stage(read_header(path))
@@ -190,7 +190,25 @@ def actual_state(work_dir):
     path = work / OUTPUT_FILE
     if path.exists():
         state["output"] = output_ok(read_header(path))
+        state["output_fresh"] = output_fresh(work, saved)
     return state
+
+
+def output_fresh(work_dir, saved=None):
+    """完成ファイルが、いまの作業ファイルから作られたものか。
+
+    True … STEP 6 の記録と、いまの作業ファイルが一致する
+    False … 記録と一致しない (完成ファイルを作ったあとで、作業ファイルが作り直された・加工された)
+    None … 記録が無く、判断できない (このツール以外で置かれたファイルなど)。この場合は止めない
+    """
+    work = Path(work_dir)
+    saved = load_state(work) if saved is None else saved
+    if not saved.get("work"):
+        return None
+    current = signature(work / WORK_FILE)
+    if current is None:
+        return None
+    return (saved.get("output") or {}).get("work_signature") == current
 
 
 def problem(step_id, state):
@@ -223,6 +241,14 @@ def problem(step_id, state):
             return f"作業フォルダに {OUTPUT_FILE} がありません。先に STEP 6 を実行してください。"
         if not state["output"]:
             return f"{OUTPUT_FILE} の列の構成が想定と違うため、STEP 7 を実行できません。STEP 6 から実行し直してください。"
+        if state.get("output_fresh") is False:
+            return (f"{OUTPUT_FILE} は、いまの {WORK_FILE} より前に作られた古い内容のままです。"
+                    "先に STEP 6 (ID の付与) を実行してください。")
+    elif step_id == 8:
+        if state.get("output") is not None and state.get("output_fresh") is False:
+            return (f"{OUTPUT_FILE} は、いまの {WORK_FILE} より前に作られた古い内容のままです。"
+                    "このまま後処理をすると、古い完成ファイルが残り、入力ファイルだけが処理済みになります。"
+                    f"先に STEP 6〜7 を実行してください (完成ファイルが不要なら、{OUTPUT_FILE} を削除してから実行します)。")
     return None
 
 
@@ -247,6 +273,9 @@ def advance(step_id, state):
         work = {"layout": "geo", "accounts": False, "prices": False}
     elif step_id == 6:
         state["output"] = True
+        state["output_fresh"] = True
+    if step_id in (0, 1, 2, 3, 4, 5) and state.get("output") is not None:
+        state["output_fresh"] = False        # 作業ファイルが変わるので、前に作った完成ファイルは古くなる
     state["work"] = work
     return state
 
@@ -298,6 +327,16 @@ def record_step(work_dir, step_id, signature_before=None, merged_files=None):
         steps = list(record.get("steps", [])) if known else []
         data["work"] = {"steps": steps + [step_id], "from_step0": bool(known and record.get("from_step0"))}
     data["work"]["signature"] = signature(work / WORK_FILE)
+    save_state(work, data)
+
+
+def record_output(work_dir):
+    """STEP 6 が成功したあとに呼ぶ。完成ファイルを、どの作業ファイルから作ったかを記録する。"""
+    work = Path(work_dir)
+    data = load_state(work)
+    if not data.get("work"):
+        return                      # STEP 0 からの記録が無ければ、判断の材料にしない
+    data["output"] = {"work_signature": signature(work / WORK_FILE)}
     save_state(work, data)
 
 

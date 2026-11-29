@@ -1,22 +1,23 @@
-# 流用ガイド（他の組織で使うために） / Adaptation Guide
+# 流用ガイド（他の組織で使うために）
 
-<a id="japanese"></a>
-
-**日本語** | [English](#english)
+**日本語** | [English](adaptation-guide.en.md) ／ [README に戻る](../README.md)
 
 このツールを、自分の組織の仕入先・マスタ・業務ルールに合わせて使うための手引きです。
-Python を少し書ける人が、1 人で導入できることを想定しています。
+**Python を少し書ける人が、1 人で導入する**ことを想定しています（pandas で Excel を読んだことがある程度）。
 
-- [1. 全体像: 何を用意し、何を変えるか](#1-全体像-何を用意し何を変えるか)
-- [2. 導入の手順](#2-導入の手順)
-- [3. 仕入先の変換部品を書く](#3-仕入先の変換部品を書く)
-- [4. マスタを用意する](#4-マスタを用意する)
-- [5. 業務ルールを変える](#5-業務ルールを変える)
-- [6. 列の構成を変える](#6-列の構成を変える)
-- [7. BI ツールに取り込む](#7-bi-ツールに取り込む)
-- [8. 自分たちのテストを持つ](#8-自分たちのテストを持つ)
-- [9. 機密情報を混ぜないために](#9-機密情報を混ぜないために)
-- [10. 向いている場面、向いていない場面](#10-向いている場面向いていない場面)
+| やりたいこと | 読むところ | 必ず要るか |
+| --- | --- | --- |
+| 全体の作業量を知る、進め方を決める | [1. 全体像](#1-全体像-何を用意し何を変えるか) → [2. 導入の手順](#2-導入の手順) | 必ず |
+| 卸の帳票を読み込めるようにする | [3. 仕入先の変換部品を書く](#3-仕入先の変換部品を書く) | 必ず |
+| 商品・得意先・価格などの台帳を用意する | [4. マスタを用意する](#4-マスタを用意する) | 必ず |
+| 年度の開始月など、決まりごとを変える | [5. 業務ルールを変える](#5-業務ルールを変える) | 必要なら |
+| 出力の列を足す・減らす | [6. 列の構成を変える](#6-列の構成を変える) | 必要なら |
+| 過去の月と合わせて分析する | [7. 月をまたいで蓄積する](#7-月をまたいで蓄積する) | 必ず（方法を選ぶ） |
+| 変更で壊していないかを確かめる | [8. 自分たちのテストを持つ](#8-自分たちのテストを持つ) | すすめる |
+| 自分たちの版を外に出す | [9. 機密情報を混ぜないために](#9-機密情報を混ぜないために) | 公開するなら |
+| そもそも合うかを判断する | [10. 向いている場面、向いていない場面](#10-向いている場面向いていない場面) | 最初に |
+
+毎月の画面の操作と Power BI への取り込みは、[使用説明書](user-guide.md) にあります。
 
 ---
 
@@ -105,14 +106,26 @@ def load_file(path):                    # ② 1 つのファイルを読み、�
 **やらなくてよいこと**（後の工程が全社共通で行います）
 
 - 前後の空白の除去、全角/半角の統一
-- 「1,200」→ 1200、「1.8L」→ 1800 などの数値化
+- 「1,200」→ 1200、「1.8L」→ 1800 などの数値化（部品の中で**計算に使う列だけ**は、`plugin.to_number` で数値にします。[3.3](#33-部品から使える道具)）
 - 商品名や得意先名を標準の名前に直すこと
 - 元ファイル名・卸名・計上月を付けること
 
 部品は「形を直す」ことだけに集中させ、「値を直す」ことは共通の処理に任せる、という分担です。
 値の直し方を部品ごとに書くと、卸によって直し方が食い違います。
 
-### 3.3 よくある形と書き方
+### 3.3 部品から使える道具
+
+`pipeline_app/plugin.py` に、部品でよく使う処理をまとめてあります。使うかどうかは自由で、pandas を直接使ってもかまいません。
+
+| 道具 | すること | 戻り値 |
+| --- | --- | --- |
+| `plugin.read_sheet(path, sheet=0, header_row=1)` | シートを表として読む。`sheet` はシート名か 0 始まりの番号。`header_row` は見出しのある行（Excel の行番号）。`None` にすると見出し無しで全行を読む | DataFrame。値の型は変えない（空のセルは NaN）。見出しは、セル内の改行と連続する空白を空白 1 つにする |
+| `plugin.select(df, {標準の列名: 元の見出し})` | 必要な列だけを取り出し、名前を付け替える。見出しが無ければ、無い見出しと実際の見出しを示して止まる | DataFrame |
+| `plugin.drop_rows_containing(df, 列名, [語, ...])` | その列に、いずれかの語を含む行（合計・小計など）を除く | DataFrame |
+| `plugin.cell(path, sheet, "B2")` | セル 1 つの値を読む（表の外に書かれた対象月など） | セルの値 |
+| `plugin.to_number(value, blank=0)` | 値を数値にする（「1,200」や全角の数字も読む）。空のセルは `blank`。数値として読めない文字は、黙って 0 にせずエラーにする | 数値 |
+
+### 3.4 よくある形と書き方
 
 同梱の 3 つの部品が、そのまま見本になります。
 
@@ -126,14 +139,75 @@ def load_file(path):                    # ② 1 つのファイルを読み、�
 
 | 帳票の形 | 対処 |
 | --- | --- |
-| 得意先名が、グループの最初の行にしか書かれていない | `df["得意先名称"] = df["得意先名称"].ffill()` で下の行へ埋める |
+| 得意先名が、グループの最初の行にしか書かれていない | `df["得意先名称"] = df["得意先名称"].ffill()` で下の行へ埋める。**小計・合計の行を除いてから**行う（先に埋めると、小計の行にも得意先名が入って明細に見えてしまう） |
+| 対象月が、ファイル名ではなくシートの中に書かれている | `plugin.cell()` で読み、YYYYMM にして「計上月」列で返す |
+| 品名と容量が別の列で、マスタの商品名は「品名 + 容量」 | 部品でつないで「商品名称」にする（例: `df["品名"] + " " + df["規格"]`） |
+| 見出しのセルの中に改行がある | `read_sheet` が改行を空白 1 つに直すので、`"バラ (本)"` のように空白で書く |
 | 1 つのブックに、得意先ごと・月ごとのシートがある | `pd.read_excel(path, sheet_name=None)` で全シートを読み、`pd.concat` でつなぐ |
 | 住所が「都道府県」「市区町村」「番地」の列に分かれている | 文字としてつないで「住所」にする |
-| 数量が「ケース数」と「バラ本数」に分かれている | 本数に換算して「販売本数」にする（ケース数 × 入数 + バラ本数） |
+| 数量が「ケース数」と「バラ本数」に分かれている | 本数に換算して「販売本数」にする（ケース数 × 入数 + バラ本数）。計算の前に `plugin.to_number` で数値にする |
 | 返品がマイナスで入っている | そのまま返す（合計で相殺される）。除外するなら、ここで明示的に除く |
 | ファイルが csv / xls で届く | 画面の「前処理」で xlsx に変換してから取り込む（部品は xlsx だけを相手にすればよい） |
 
-### 3.4 黙って読み飛ばさない
+### 3.5 崩れた帳票の見本
+
+上の対処をいくつか組み合わせた例です。次のような帳票を想定しています。
+
+| 行 | A | B | C | D | E | F | G |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 販売実績報告書 | | | | | | |
+| 2 | 対象月 | 2026/10 | | | | | |
+| 4 | 納品先 | 住所 | 品名 | 規格 | 入数 | ケース | バラ（セル内で改行）(本) |
+| 5 | A食堂 | 東京都千代田区… | りんごジュース | 1L | 12 | 2 | 3 |
+| 6 | | | みかんジュース | 500ml | 24 | | 5 |
+| 7 | | | 小計 | | | 2 | 8 |
+| 8 | B商店 | 横浜市中区… | りんごジュース | 1L | 12 | 1 | |
+| … | | | | | | | |
+| 11 | 合計 | | | | | 3 | 8 |
+| 12 | ※ 返品はマイナスで記載 | | | | | | |
+
+```python
+import pandas as pd
+
+from pipeline_app import plugin
+
+SUPPLIER_NAME = "サンプル卸D"
+
+
+def load_file(path):
+    # 対象月は表の外 (B2) にある。「2026/10」を YYYYMM にする
+    month = pd.to_datetime(str(plugin.cell(path, "実績", "B2"))).strftime("%Y%m")
+
+    df = plugin.read_sheet(path, sheet="実績", header_row=4)
+    df = plugin.select(df, {
+        "得意先名称": "納品先",
+        "住所": "住所",
+        "商品名称": "品名",
+        "容量": "規格",
+        "入数": "入数",
+        "ケース": "ケース",          # 計算に使うだけの列 (最後に外す)
+        "バラ": "バラ (本)",         # 見出しの中の改行は、空白 1 つになっている
+    })
+
+    # 明細でない行を除く。得意先名を下へ埋める前に行う
+    df = plugin.drop_rows_containing(df, "商品名称", ["小計"])
+    df = plugin.drop_rows_containing(df, "得意先名称", ["合計", "※"])
+    df = df[df["商品名称"].notna()].reset_index(drop=True)      # 空行
+
+    # 得意先名と住所は、グループの最初の行にしか書かれていない
+    df["得意先名称"] = df["得意先名称"].ffill()
+    df["住所"] = df["住所"].ffill()
+
+    # ケース数 × 入数 + バラ本数 (空のセルは 0。数値でない文字があればエラーになる)
+    df["販売本数"] = [plugin.to_number(cases) * plugin.to_number(per_case) + plugin.to_number(loose)
+                      for cases, per_case, loose in zip(df["ケース"], df["入数"], df["バラ"])]
+    df["計上月"] = month
+    return df.drop(columns=["ケース", "バラ"])
+```
+
+確かめ方は [3.7](#37-部品だけを試す) のとおりです。この例では、返ってきた販売本数の合計（44 本）が、合計行の「3 ケース × 12 本 + バラ 8 本」と一致します。
+
+### 3.6 黙って読み飛ばさない
 
 仕入先は、予告なく様式を変えます。そのとき、**部品がエラーを出さずに空の表や欠けた表を返す**のが最悪の事態です。
 
@@ -143,7 +217,7 @@ def load_file(path):                    # ② 1 つのファイルを読み、�
 
 例外が出たファイルは取り込まれず、入力フォルダに残り、画面に「要確認」として理由が表示されます。これが正しい動きです。
 
-### 3.5 部品だけを試す
+### 3.7 部品だけを試す
 
 部品は、画面を通さずに単体で試せます。リポジトリのフォルダで、
 
@@ -177,6 +251,9 @@ python -c "import sys; sys.path.insert(0, '.'); from suppliers import process_sa
 
 - 載っていない得意先は、企業名が「(空白)」、担当部署・担当者が空になります（エラーにはなりません。`unmatched_customers.xlsx` に一覧が出ます）。
 - 同じ得意先が複数行あって内容が違うと、上の行が使われ、「要確認」になります。
+- **得意先には、商品のような「変換表」がありません。** 自動で同じと見なすのは、全角/半角と空白の違いだけです。「(株)やまだ商店」と「株式会社やまだ商店」は別の得意先として扱われます。対処は次のどちらかです。
+  - 卸ごとに書き方が決まっているなら、その卸の変換部品で置き換える（`df["得意先名称"].replace({...})`）。
+  - 全社に共通する違い（法人格の書き方など）なら、`steps.py` の `normalize_key()` に置き換えを足す（[5 章](#5-業務ルールを変える)）。
 
 ### 4.3 価格マスタ（`price_master.xlsx`）
 
@@ -196,7 +273,7 @@ python -c "import sys; sys.path.insert(0, '.'); from suppliers import process_sa
 
 - 住所に「東京都」「大阪府」などが書かれていれば、それがそのまま使われます。この表が使われるのは、「横浜市中区…」のように都道府県名が省かれた住所だけです。
 - **同梱のものは、主な市だけを載せた見本です。** 実運用では、全国の市区町村の一覧（公的機関が公開しています）から作ってください。
-- 同じ名前の市区町村が複数の都道府県にある場合は、長い名前から先に照合されることを利用して、区別できる形で登録します。
+- 同じ名前の市区町村が複数の都道府県にある場合は、郡の名前などを付けて区別できる形で登録します（例: 「○○郡△△町」）。長い名前から先に照合されるので、「△△町」だけの登録より優先されます。
 - この部分は日本の住所に固有です。ほかの国で使う場合は、`steps.py` の `PREFECTURES`、`find_prefecture()`、`KEY_REGION` を自分たちの地域の区分に置き換えます。
 
 ### 4.5 ID マスタ（`id_master.xlsx`）
@@ -282,23 +359,29 @@ STEP 2 は `ACCOUNT_COLUMNS` に書かれた列を顧客マスタから引くの
 列を変えると、**変える前に作った作業ファイルは「列の構成が想定と違う」と判定されます**。STEP 0 からやり直してください。
 これは不具合ではなく、古い形のファイルに新しい処理を掛けないための仕組みです。
 
-## 7. BI ツールに取り込む
+## 7. 月をまたいで蓄積する
 
-完成ファイル `sales_for_bi.xlsx` の各シートは、Excel のテーブルになっています。
+このツールが処理するのは、「いま入力フォルダにあるファイル」です。過去の月との結合は行いません。
+過去の月と合わせて分析するには、導入のときに次のどちらかを選びます。
+
+| | 方法 A: 月ごとの完成ファイルを貯める | 方法 B: 毎回、全期間を処理し直す |
+| --- | --- | --- |
+| やり方 | 毎月の `sales_for_bi.xlsx` を、月の名前を付けて BI 用のフォルダへコピーする。BI 側でフォルダごと取り込んで結合する | `processed` の中のファイルを `input` に戻し、全期間を STEP 0 から実行する。完成ファイルは常に 1 つ |
+| マスタを直したとき | 過去の月には反映されない（作った時点のマスタのまま） | 過去の月にも反映される |
+| 処理時間 | 毎月、その月の分だけ | 期間が延びるほど長くなる（数万行で数分） |
+| 気をつける点 | 同じ月のファイルを 2 つ置かない | 行数が増え続ける。数十万行を超えるなら方法 A へ |
+| 向いている場合 | マスタの変更が少ない。月ごとの確定値を残したい | 商品名や担当の付け替えが多い。常に最新のマスタで見たい |
+
+方法 A の、Power BI での取り込み方とリレーションシップは、[使用説明書の 9 章](user-guide.md#9-power-bi-に取り込む) にあります。
+
+方法 B では、STEP 0 が「同じ名前のファイルが processed フォルダにあります」と知らせることはありません（ファイルを `processed` から `input` へ**移す**ため）。コピーした場合は知らせが出ます。
+
+完成ファイルの中身は、次のとおりです。
 
 | テーブル名 | 中身 |
 | --- | --- |
-| `Data_売上データ` | 売上の明細（事実テーブル） |
-| `Data_商品マスタ` ほか 6 つ | マスタ（次元テーブル） |
-
-BI 側で、売上データの ID とマスタの ID を 1 対多で結びます（商品ID、都道府県ID、エリアID、卸ID、担当部署ID、担当者ID。カレンダーは計上月）。
-
-**月をまたいでデータを蓄積する方法**は、運用に合わせて選んでください。このツール自体は「今月、入力フォルダにあるファイル」を処理します。
-
-- **毎月の完成ファイルを 1 つのフォルダに貯め、BI の「フォルダから取り込む」機能で結合する。**
-  STEP 8 が成果物を `backup/<日時>/` に移すので、そこから `sales_for_bi.xlsx` を月の名前を付けて所定のフォルダへコピーします。
-- **過去分も含めて、毎回すべてを処理し直す。**
-  `processed` の中のファイルを `input` に戻して STEP 0 から実行します。マスタの修正が過去分にも反映されるのが利点です。数万行であれば数分で済みます。
+| `Data_売上データ` | 売上の明細（事実テーブル）。列の意味と値の入り方は [使用説明書の 8 章](user-guide.md#8-出力ファイルの仕様) |
+| `Data_商品マスタ` ほか 6 つ | マスタ（次元テーブル）。ID マスタのシートがそのまま入る |
 
 ## 8. 自分たちのテストを持つ
 
@@ -371,388 +454,18 @@ BI 側で、売上データの ID とマスタの ID を 1 対多で結びます
 - 複数人が同時に操作する → サーバー側で動かす仕組みへ
 - 報告元が自動連携（EDI や API）に対応している → 連携を使うほうが確実
 
+**そのままではできないこと（手を入れればできること）**
+
+| できないこと | 手を入れるなら |
+| --- | --- |
+| コード（JAN など）での商品の照合 | 列を足し（[6 章](#6-列の構成を変える)）、STEP 1 の照合のキーを商品名からコードに変える |
+| あいまいな一致、候補の提示 | 未一致の一覧（`unmatched_products.xlsx`）を材料に、変換表を人が育てる運用が前提です |
+| 得意先の別の書き方の吸収 | [4.2](#42-顧客マスタcustomer_masterxlsx) の 2 つの対処 |
+| 卸が報告した金額をそのまま使う | 列を足す（[6 章](#6-列の構成を変える)）。売上金額の式も合わせる（[5 章](#5-業務ルールを変える)） |
+| 日単位の明細 | 「計上月」を日付の列に置き換える変更が、列・年度の計算・カレンダーに及びます |
+| 本数・容量・入数以外の数え方（重量、金額のみ など） | 列の名前と `parse_capacity()` を変える（[5 章](#5-業務ルールを変える)、[6 章](#6-列の構成を変える)） |
+| 一部だけ重なるファイルの検出 | 知らせるのは「中身がまったく同じファイル」と「処理済みと同じ名前のファイル」だけです |
+
 とはいえ、[設計思想](design.md) に書いた考え方 ——
 **違いは入口で吸収する、知識はマスタに置く、あやしい点は必ず人に見せる、誤った順番では実行させない、保存は書き出してから置き換える**
 —— は、道具が変わってもそのまま使えます。
-
----
-
-<a id="english"></a>
-
-# Adaptation Guide (using it in another organisation)
-
-[日本語](#japanese) | **English**
-
-How to fit this tool to your own wholesalers, master data and business rules.
-It assumes one person who can write a little Python.
-
-The column names, sheet names and headers that the code expects are Japanese. They are shown here as they must be typed,
-with the English meaning beside them. Renaming them is possible ([E6](#e6-changing-the-columns)) but not required.
-
-- [E1. Overview: what to prepare, what to change](#e1-overview-what-to-prepare-what-to-change)
-- [E2. Steps to introduce it](#e2-steps-to-introduce-it)
-- [E3. Writing a converter](#e3-writing-a-converter)
-- [E4. Preparing the master files](#e4-preparing-the-master-files)
-- [E5. Changing the business rules](#e5-changing-the-business-rules)
-- [E6. Changing the columns](#e6-changing-the-columns)
-- [E7. Loading into a BI tool](#e7-loading-into-a-bi-tool)
-- [E8. Keeping your own tests](#e8-keeping-your-own-tests)
-- [E9. Keeping confidential data out](#e9-keeping-confidential-data-out)
-- [E10. Where it fits and where it does not](#e10-where-it-fits-and-where-it-does-not)
-
-## E1. Overview: what to prepare, what to change
-
-| | What | Where | Effort |
-| --- | --- | --- | --- |
-| **Must prepare** | A converter per wholesaler | `suppliers/process_*.py` | 10–50 lines each |
-| **Must prepare** | Five master files | Anywhere (Excel) | Arrange your existing lists under the fixed headers |
-| **Must set** | Locations of folders and masters | The 「設定」 (Settings) tab | Minutes |
-| Change if needed | Business rules (first month of the fiscal year, etc.) | Top of `pipeline_app/steps.py` | Edit constants |
-| Change if needed | The output columns | `pipeline_app/state.py` and `steps.py` | See [E6](#e6-changing-the-columns) |
-| No need to change | GUI, execution control, stage detection, saving | `gui.py` `runner.py` `state.py` | — |
-
-**Replace the sample wholesalers and data with your own.**
-Delete `suppliers/process_sample_*.py` (or keep them and untick them on the Settings tab) and only your wholesalers are processed.
-
-## E2. Steps to introduce it
-
-1. **See it work with the sample.** Run it once with `run_sample.bat` and compare the inputs (`sample/input/`), the masters (`sample/masters/`) and the output.
-2. **Pick one wholesaler and write its converter** ([E3](#e3-writing-a-converter)). Start with the plainest form.
-3. **Prepare the masters** ([E4](#e4-preparing-the-master-files)). Copying the sample masters and replacing their contents is the quickest start.
-4. **Start with `run_gui.bat` and fill in the Settings tab.** Create a new empty folder as the work folder.
-5. **Run only STEP 0 and look at `sales_work.xlsx`.** Check that the wholesaler's data is in the ten standard columns correctly.
-6. **Run STEP 1–7 and clear the "needs review" items one by one.** Whatever the masters lack shows up there.
-7. **Compare with an answer made by hand.** Check one month against your existing method: total quantity, total amount, row count, and a few rows in detail.
-8. **Add wholesalers one at a time**, repeating 5–7 each time.
-
-Do not load every wholesaler at once. One at a time, the cause of a mismatch is obvious.
-
-## E3. Writing a converter
-
-### E3.1 The contract
-
-Copy `suppliers/_template.py` to `process_<alphanumeric name>.py` and write two things.
-
-```python
-from pipeline_app import plugin
-
-SUPPLIER_NAME = "サンプル卸A"          # (1) the wholesaler's name
-
-
-def load_file(path):                    # (2) read one file and return a table in the standard form
-    df = plugin.read_sheet(path, sheet="売上明細", header_row=1)
-    return plugin.select(df, {
-        "得意先名称": "得意先名",       # standard column name: header in this file
-        "商品名称": "商品名",
-        "販売本数": "数量",
-        "容量": "規格",
-        "入数": "ケース入数",
-        "住所": "届け先住所",
-        "業態": "業種",
-    })
-```
-
-**(1) `SUPPLIER_NAME`** is used in three places, which must agree:
-
-- the name of the input folder (`<input root>/<SUPPLIER_NAME>/input/`)
-- the 「卸名」 (wholesaler) column of the output
-- 「卸名」 in the 「卸マスタ」 sheet of the ID master (the key for the wholesaler ID)
-
-**(2) `load_file(path)`** returns a pandas DataFrame with one row per customer × product.
-
-| Column | Required | Meaning |
-| --- | --- | --- |
-| 得意先名称 | yes | Customer (store) name |
-| 商品名称 | yes | Product name, as the wholesaler writes it |
-| 販売本数 | yes | Quantity sold (units) |
-| 容量 | | Capacity; text such as "720ml" or "1.8L" is fine |
-| 入数 | | Units per case |
-| 住所 | | Customer address |
-| 業態 | | Business type (restaurant, retailer …) |
-| 計上月 | | Month (YYYYMM), only if you want to take it from inside the file. Otherwise the first six digits of the file name are used |
-
-Returning a column with any other name is an error for that file (so that a mistyped column name is noticed).
-
-### E3.2 What a converter does, and what it need not do
-
-**It does**
-
-- pick the needed columns and give them the standard names
-- **remove rows that are not detail** (totals, subtotals, notes, blank rows)
-- turn a cross-tab into one row per sale
-- **raise an exception** when the file is not what it expects
-
-**It need not** (the common steps do these for every wholesaler)
-
-- trim spaces or unify full-width and half-width characters
-- turn "1,200" into 1200 or "1.8L" into 1800
-- replace product or customer names with standard names
-- add the source file name, the wholesaler name or the month
-
-A converter fixes the *shape*; fixing the *values* is left to the common steps.
-If each converter cleaned values in its own way, the wholesalers would end up cleaned differently.
-
-### E3.3 Common shapes
-
-The three bundled converters serve as examples.
-
-| Shape of the form | Example | Key point |
-| --- | --- | --- |
-| A plain detail table with headers on row 1 | `process_sample_a.py` | Just `read_sheet` and `select` |
-| Title rows above, a total row below | `process_sample_b.py` | `header_row=4` gives the header row; `drop_rows_containing` removes the total |
-| A store × product cross-tab | `process_sample_c.py` | Read everything with `header_row=None` and create one row per filled cell |
-
-Other shapes:
-
-| Shape | Approach |
-| --- | --- |
-| The customer name appears only on the first row of each group | Fill down: `df["得意先名称"] = df["得意先名称"].ffill()` |
-| One workbook has a sheet per customer or per month | Read all sheets with `pd.read_excel(path, sheet_name=None)` and `pd.concat` them |
-| The address is split into prefecture, city and street columns | Join them as text into 「住所」 |
-| Quantity is split into cases and loose units | Convert to units (cases × units per case + loose units) |
-| Returns are entered as negative numbers | Pass them through (they cancel in totals). If they must be excluded, exclude them explicitly here |
-| The file arrives as csv / xls | Convert it with the pre-processing button first; a converter only ever deals with xlsx |
-
-### E3.4 Never skip silently
-
-Wholesalers change their forms without notice. The worst outcome is **a converter that raises no error and returns an empty or incomplete table.**
-
-- `plugin.select()` stops and names the missing header. Avoid code such as `df.get("数量")` that silently yields nothing.
-- When reading by position (a cross-tab), **check a landmark first** (`process_sample_c.py` checks that row 1 starts with the three expected headers).
-- Do not swallow exceptions with `try: ... except: pass`.
-
-A file that raises an exception is not merged, stays in the input folder, and is reported on screen as "needs review" with the reason. That is the correct behaviour.
-
-### E3.5 Trying a converter on its own
-
-A converter can be tried without the GUI. In the repository folder:
-
-```
-python -c "import sys; sys.path.insert(0, '.'); from suppliers import process_sample_a as p; print(p.load_file(r'sample\input\サンプル卸A\input\202610_サンプル卸A.xlsx'))"
-```
-
-Compare the returned table with the original file: row count, first row, last row, and the sum of the quantities.
-**Comparing the quantity sum with the total row of the original file** is the easiest reliable check.
-
-## E4. Preparing the master files
-
-There are five Excel files. **Use the sheet names and headers exactly as below** (header order does not matter, and extra columns are allowed).
-It helps to have the samples in `sample/masters/` open while reading.
-
-### E4.1 Product master (`product_master.xlsx`)
-
-| Sheet | Headers | Contents |
-| --- | --- | --- |
-| 変換表 (conversion table) | 元の表記 (original spelling), 標準商品名 (standard product name) | Wholesaler's spelling → standard product name |
-| 標準商品 (standard products) | 商品名称 (product name) | The list of valid product names |
-
-- A spelling that differs from the standard name **only in full-width/half-width characters or spaces** need not be listed; it is aligned automatically.
-- A name not in 「標準商品」 becomes "needs review" at STEP 1 and is written to `unmatched_products.xlsx`. Adding those to the conversion table each month is how the master grows.
-
-### E4.2 Customer master (`customer_master.xlsx`)
-
-| Sheet | Headers |
-| --- | --- |
-| 顧客 (customers) | 得意先名称 (customer name), 企業名 (company), 担当部署 (department), 担当者 (person in charge) |
-
-- A customer not listed gets 「(空白)」 as company and blank department and person (not an error; a list is written to `unmatched_customers.xlsx`).
-- If the same customer appears on several rows with different contents, the upper row is used and the step shows "needs review".
-
-### E4.3 Price master (`price_master.xlsx`)
-
-| Sheet | Headers |
-| --- | --- |
-| 価格 (prices) | 商品名称 (product name), 上代 (list price), 仕切 (wholesale price) |
-
-- Write product names in their **standard** form.
-- Prices must be numbers. "1,200" and full-width digits are read as numbers; text such as "ask us" is not, and becomes "needs review".
-
-### E4.4 Prefecture table (`prefecture_table.xlsx`)
-
-| Sheet | Headers | Contents |
-| --- | --- | --- |
-| 市区町村 (municipalities) | 都道府県 (prefecture), 市区町村 (municipality) | Used to find the prefecture from a municipality name when the address omits the prefecture |
-| 都内区分 (Tokyo divisions) | 都内区分 | Names of wards and cities to extract from Tokyo addresses |
-
-- If the address contains a prefecture name, that is used as it is. The table is consulted only for addresses that omit it.
-- **The bundled table lists only major cities as an example.** For real use, build it from a nationwide list of municipalities (published by public bodies).
-- Where the same municipality name exists in more than one prefecture, register it in a distinguishable form; longer names are matched first.
-- This part is specific to Japanese addresses. For another country, replace `PREFECTURES`, `find_prefecture()` and `KEY_REGION` in `steps.py` with your own regions.
-
-### E4.5 ID master (`id_master.xlsx`)
-
-| Sheet | Required headers | Looked up by this sales column |
-| --- | --- | --- |
-| 商品マスタ (products) | 商品名称, 商品ID | 商品名称 (product name) |
-| 都道府県マスタ (prefectures) | 都道府県, 都道府県ID | 都道府県 (prefecture) |
-| エリアマスタ (areas) | エリア, エリアID | 都内区分 (Tokyo ward/city) |
-| 卸マスタ (wholesalers) | 卸名, 卸ID | 卸名 (wholesaler) |
-| 部署マスタ (departments) | 担当部署, 担当部署ID | 担当部署 (department) |
-| 担当者マスタ (people) | 担当者, 担当者ID | 担当者 (person in charge) |
-| カレンダーマスタ (calendar) | (free) | Not looked up; copied to the output for the BI tool |
-
-- The seven sheets are copied to the finished file as they are. Add any attributes you want in the BI tool (product category, region of a prefecture, quarter …) as extra columns here.
-- IDs may be text or numbers; they are output in the type they have in the master.
-
-### E4.6 Consistency between the masters
-
-The masters are linked to each other by name. Where they disagree, something ends up blank (and "needs review" tells you).
-
-```
-product name in 「標準商品」  =  product name in the price master  =  product name in 「商品マスタ」 of the ID master
-department in the customer master  =  department in 「部署マスタ」
-person in the customer master      =  person in 「担当者マスタ」
-SUPPLIER_NAME of the converter     =  wholesaler in 「卸マスタ」
-「都内区分」 in the prefecture table  =  area in 「エリアマスタ」
-```
-
-To add one product, add it in three places: 「標準商品」, the price master and 「商品マスタ」 of the ID master.
-
-## E5. Changing the business rules
-
-The business rules are constants at the top of `pipeline_app/steps.py`.
-
-```python
-FISCAL_YEAR_START_MONTH = 1          # first month of the fiscal year: 1 = calendar year, 4 = April start
-DISCONTINUED_MARK = "終売"           # a product whose name contains this is classed as discontinued
-PRODUCT_CLASS_NORMAL, PRODUCT_CLASS_DISCONTINUED = "通常商品", "終売商品"
-BLANK_COMPANY = "(空白)"             # written where the company is unknown
-KEY_REGION = "東京都"                # the one prefecture that gets a finer division
-```
-
-| To change | Change this |
-| --- | --- |
-| Fiscal year starting in April | `FISCAL_YEAR_START_MONTH = 4` |
-| A different region to see in fine detail | `KEY_REGION`, plus the contents of the 「都内区分」 sheet and of 「エリアマスタ」 |
-| Sales amount based on list price instead of wholesale price | The 「売上金額」 expression in `final_adjustment()` |
-| More units of capacity (g, kg …) | `parse_capacity()` |
-| More or fewer conditions for "needs review" | `_run_step()` in `runner.py`, where each step's result is turned into a message |
-| What counts as "the same" when matching (letter case, company suffixes …) | `normalize_key()`; a change there applies to every lookup |
-| The labels written into the data (「通常商品」, 「(空白)」 …) | The constants above |
-
-After changing a constant, update the expected values of the tests ([E8](#e8-keeping-your-own-tests)).
-
-## E6. Changing the columns
-
-The places to touch when adding, removing or renaming an output column are fixed.
-
-**Example: pass a barcode column from the wholesalers' files through to the output**
-
-1. `pipeline_app/state.py`
-   - add the column to `MERGED_COLUMNS` (output of STEP 0)
-   - add it to `FINAL_COLUMNS` at the position you want (output from STEP 4 on)
-   - `GEO_LAYOUT` and `OUTPUT_COLUMNS` are built from `FINAL_COLUMNS` by slicing **"the first 16 columns, up to the address"**; if you add a column before the address, change that number (`[:16]`) too
-2. `pipeline_app/plugin.py`: add the column to `OPTIONAL_COLUMNS` (converters may then return it), and mention it in the template
-3. Return the column from the converters
-4. Update the description of STEP 4 in `runner.py` ("17 columns")
-5. Update the expected values of the tests
-
-**Example: add another attribute from a master (a rank for each customer)**
-
-1. Add the column to the customer master
-2. Add it to `ACCOUNT_COLUMNS` in `state.py`, and to `FINAL_COLUMNS` at the position you want (if that is before the address, change `[:16]` as above)
-
-STEP 2 looks up whatever `ACCOUNT_COLUMNS` lists, so the processing itself needs no change.
-
-**Example: add another ID**
-
-Add a line to `LOOKUPS` and the sheet name to `MASTER_SHEETS` in `steps.py`, and the ID column name to `ID_COLUMNS` in `state.py`.
-
-**Renaming columns to another language** works the same way: the names appear in `state.py` (column lists), `plugin.py` (converter columns), `steps.py` (sheet names, master headers, `LOOKUPS`) and in the masters themselves.
-
-After a change, **a work file created before the change is judged "unexpected column layout".** Start again from STEP 0.
-This is not a defect; it is the mechanism that keeps new processing away from files in the old shape.
-
-## E7. Loading into a BI tool
-
-Every sheet of `sales_for_bi.xlsx` is an Excel table.
-
-| Table name | Contents |
-| --- | --- |
-| `Data_売上データ` | Sales detail (the fact table) |
-| `Data_商品マスタ` and six others | Masters (dimension tables) |
-
-In the BI tool, relate the IDs in the sales data to the IDs in the masters, one-to-many
-(product, prefecture, area, wholesaler, department, person; the calendar by month).
-
-**How to accumulate data across months** is up to you. The tool itself processes "the files in the input folders this month".
-
-- **Collect each month's finished file in one folder and combine them with the BI tool's "load from folder" feature.**
-  STEP 8 moves the outputs to `backup/<date and time>/`; copy `sales_for_bi.xlsx` from there to the collection folder under a name that includes the month.
-- **Reprocess everything every time.**
-  Move the files in `processed` back to `input` and run from STEP 0. Corrections to the masters then apply to past months too. For tens of thousands of rows this takes minutes.
-
-## E8. Keeping your own tests
-
-`tests/test_pipeline.py` tests the bundled sample. Once you have adapted the tool, test against **your own expected values.**
-
-The recommended way is the one `tools/make_sample_data.py` uses.
-
-1. Generate **small fictional data** in the shapes of your wholesalers (by script, not by cutting out real data)
-2. In the same script, build the expected values **without calling the processing code**
-3. Compare the output with the expected values cell by cell
-
-Fictional data is not only for confidentiality.
-With fictional data you can **plant exactly the conditions you want to check**: a store name in full-width characters, a quantity entered as text, an address without a prefecture, a total row.
-
-When a wholesaler changes its form, when the masters are restructured, when pandas is upgraded —
-with tests, you can confirm in under a minute that the output has not changed.
-
-## E9. Keeping confidential data out
-
-Points to watch when sharing this tool outside your organisation (publishing it, handing it to another company, pasting it into a question site).
-Sales reports are a concentration of the most sensitive information there is: trading partners, prices and quantities.
-
-**Do not put these in the repository**
-
-- real input files, masters, output files or logs (logs contain file names, product names and customer names)
-- your own settings file (`pipeline_config.json`; folder paths can contain a user name or an organisation name)
-- converters that carry the names of real wholesalers (`SUPPLIER_NAME`, header names, example file names)
-
-The bundled `.gitignore` excludes `pipeline_config.json`, `work/`, `data/` and `logs/` at the root.
-**Keeping real data and real masters outside the repository folder** is the surest way.
-
-**Easily overlooked**
-
-| Place | What remains |
-| --- | --- |
-| Properties of Excel, Word and PDF files | Names of the author and of the last editor, company name |
-| Screenshots | A user name in the title bar or in a path; customer and product names in the log |
-| Text inside programs | Absolute paths (with user or organisation names); partner or staff names in comments |
-| Test data | "Just a small extract" of real data is still real data |
-| Shortcuts (.lnk) | Paths of the PC they were created on |
-| Version-control history | A file that was once committed stays in the history after it is deleted |
-| Commit metadata | The author name and e-mail address recorded in every commit |
-
-**Check mechanically before publishing**
-
-Looking for "what should not be there" by eye has limits. Build a list like the following and search every file in the folder to be published (including the contents of Excel files and of binaries other than images).
-
-- your company name, group company names, user names, employee numbers, the domain of your e-mail addresses
-- the names of all your wholesalers
-- every customer, product and staff name in the masters (generate the list from the masters and match automatically)
-- names of internal systems, folders and projects
-
-Publish only after confirming that nothing matches the real data.
-Images cannot be searched this way; look at every screenshot yourself.
-The sample in this repository uses symbolic names for wholesalers, stores and staff so that they cannot coincide with real ones.
-
-## E10. Where it fits and where it does not
-
-**It fits when**
-
-- there are a handful to a few dozen report sources, each with a different form
-- processing happens in batches on a fixed cycle, such as monthly
-- one run is up to tens of thousands of rows
-- users want to open the result in Excel and check it
-- business staff maintain the master data in Excel
-
-**It does not fit (consider a different design) when**
-
-- there are millions of rows, or processing is needed daily or hourly → a database and scheduled jobs
-- several people operate it at the same time → a server-side system
-- the report sources support automated exchange (EDI or an API) → use that instead
-
-Even so, the ideas in the [design document](design.md#english) —
-**absorb differences at the entrance, keep knowledge in master data, always show a person what is doubtful, refuse to run in a wrong order, save by writing and then replacing**
-— hold whatever tools you use.

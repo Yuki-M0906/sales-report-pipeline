@@ -237,6 +237,66 @@ class CleanSampleTest(PipelineCase):
             again = steps.convert_folder(demo)                            # もう一度実行しても何も起きない
         self.assertEqual((again["ok"], again["failed"]), (0, []))
 
+    def test_an_old_output_file_is_not_passed_on(self):
+        self.run_steps(range(8))
+        (Path(config.input_dir(self.cfg, self.suppliers[1])) / "202610_サンプル卸B.xlsx").unlink()
+        ok, _statuses, log = self.run_steps(range(6))                     # 入力を変えて、途中までやり直す
+        self.assertTrue(ok, log)
+        self.assertIs(state.actual_state(self.work)["output_fresh"], False)
+        for selection in ([7], [8], [7, 8]):
+            self.assertTrue(any("古い内容" in message for message in runner.precheck(selection, self.cfg)), selection)
+            ok, statuses, log = self.run_steps(selection)
+            self.assertFalse(ok)
+            self.assertEqual(statuses[selection[0]], "error")
+        self.assertTrue((self.work / state.OUTPUT_FILE).exists())         # 後処理は何も動かしていない
+        self.assertFalse((self.work / "backup").exists())
+        self.assertEqual(runner.precheck([6, 7, 8], self.cfg), [])        # STEP 6 から作り直せば進める
+        ok, _statuses, log = self.run_steps([6, 7])
+        self.assertTrue(ok, log)
+        self.assertEqual(len(rows_of(self.work / state.OUTPUT_FILE, state.DATA_SHEET)), len(rows_of(
+            self.work / state.WORK_FILE, state.DATA_SHEET)))
+        self.assertEqual(runner.precheck([8], self.cfg), [])
+
+    def test_selecting_steps_that_would_leave_an_old_output_is_refused(self):
+        self.run_steps(range(8))
+        problems = runner.precheck([0, 1, 2, 3, 4, 5, 7], self.cfg)       # STEP 6 を飛ばすと、完成ファイルが古いまま残る
+        self.assertTrue(any("古い内容" in message for message in problems), problems)
+        self.assertEqual(runner.precheck(range(8), self.cfg), [])
+
+    def test_the_same_content_under_another_name_is_reported(self):
+        folder = Path(config.input_dir(self.cfg, self.suppliers[0]))
+        shutil.copy(folder / "202610_サンプル卸A.xlsx", folder / "202610_サンプル卸A - コピー.xlsx")
+        ok, statuses, log = self.run_steps([0])
+        self.assertEqual(statuses[0], "warn")
+        self.assertIn("中身が同じです", log)
+
+    def test_a_file_that_was_already_processed_is_reported(self):
+        self.run_steps(range(9))
+        folder = Path(config.input_dir(self.cfg, self.suppliers[0]))
+        processed = Path(config.processed_dir(self.cfg, self.suppliers[0]))
+        shutil.copy(processed / "202610_サンプル卸A.xlsx", folder / "202610_サンプル卸A.xlsx")
+        ok, statuses, log = self.run_steps([0])
+        self.assertEqual(statuses[0], "warn")
+        self.assertIn("processed フォルダにあります", log)
+
+    def test_only_other_formats_in_the_input_folder_is_explained(self):
+        folder = Path(config.input_dir(self.cfg, self.suppliers[2]))
+        for path in folder.glob("*.xlsx"):
+            path.unlink()
+        shutil.copy(self.base / "convert_demo" / "202611_サンプル卸C.csv", folder)
+        ok, statuses, log = self.run_steps([0])
+        self.assertEqual(statuses[0], "warn")
+        self.assertIn("xlsx 以外のファイルが 1 件あります", log)
+
+    def test_a_converter_that_fails_on_every_file_is_named_as_the_cause(self):
+        for supplier in self.suppliers:
+            for path in Path(config.input_dir(self.cfg, supplier)).glob("*.xlsx"):
+                make_sample_data.save_book(path, {"別のシート": [["x"], ["y"]]})
+        ok, statuses, log = self.run_steps([0])
+        self.assertFalse(ok)
+        self.assertIn("取り込めたファイルが 1 つもありませんでした", log)
+        self.assertNotIn("入力サブフォルダ名を確認", log)
+
 
 class SampleWithIssuesTest(PipelineCase):
     with_issues = True
@@ -329,6 +389,24 @@ class HelperTest(unittest.TestCase):
         for value, expected in cases.items():
             self.assertEqual(steps.as_number(value), expected, value)
             self.assertIs(type(steps.as_number(value)), type(expected), value)
+
+    def test_plugin_helpers(self):
+        from pipeline_app import plugin
+        self.assertEqual([plugin.to_number(v) for v in ("1,200", "１２", 3, None, " ")], [1200, 12, 3, 0, 0])
+        self.assertIsNone(plugin.to_number("", blank=None))
+        with self.assertRaises(ValueError):
+            plugin.to_number("不明")                                       # 黙って 0 にしない
+        folder = Path(tempfile.mkdtemp(prefix="pipeline_test_"))
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        path = folder / "book.xlsx"
+        make_sample_data.save_book(path, {"実績": [["対象月", "2026/10"], ["納品先", "バラ\n(本)"], ["A食堂", 3]]})
+        self.assertEqual(plugin.cell(path, "実績", "B1"), "2026/10")
+        self.assertEqual(plugin.cell(path, 0, "A3"), "A食堂")
+        frame = plugin.read_sheet(path, sheet="実績", header_row=2)
+        self.assertEqual(list(frame.columns), ["納品先", "バラ (本)"])        # 見出しの中の改行は空白 1 つにする
+        with self.assertRaises(ValueError) as caught:
+            plugin.select(frame, {"販売本数": "数量"})
+        self.assertIn("実際の見出し", str(caught.exception))
 
     def test_normalize_key(self):
         self.assertEqual(steps.normalize_key(" Ｃスーパー　川崎店 "), "Cスーパー 川崎店")

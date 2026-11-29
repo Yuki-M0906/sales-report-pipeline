@@ -12,6 +12,7 @@
 """
 
 import csv
+import hashlib
 import importlib.util
 import math
 import os
@@ -333,12 +334,30 @@ def _standardize(frame, supplier, path):
     return out[MERGED_COLUMNS], issues
 
 
-def merge_suppliers(supplier_dirs, output_path):
+def _content_key(frame):
+    """取り込んだ表の中身を表すキー (ファイル名は含めない)。同じ中身のファイルを見つけるために使う。"""
+    body = frame.drop(columns=["元ファイル"])
+    return hashlib.sha256(repr([tuple(row) for row in body.itertuples(index=False)]).encode("utf-8")).hexdigest()
+
+
+def _other_files(folder):
+    """入力フォルダにある、xlsx 以外の取り込み候補 (前処理で変換できる形式)。"""
+    try:
+        return sorted(p.name for p in Path(folder).iterdir()
+                      if p.is_file() and p.suffix.lower() in CONVERTIBLE and not p.name.startswith("~"))
+    except OSError:
+        return []
+
+
+def merge_suppliers(supplier_dirs, output_path, processed_dirs=None):
     """各仕入先の変換部品でファイルを標準形式に直し、1 つの作業ファイルに統合する。
 
     supplier_dirs: [(Supplier, 入力フォルダ)]
+    processed_dirs: {仕入先名: processed フォルダ}。渡すと、処理済みのファイルと同じ名前のファイルを知らせる。
     戻り値: {"rows": 行数, "errors": [1 件も取り込めなかった仕入先], "empty": [入力ファイルが無い仕入先],
              "issues": [確認が必要な点], "merged_files": {仕入先名: [取り込んだファイル名]}}
+
+    二重の取り込みは、黙って片方を捨てずに「確認が必要な点」として知らせる (どちらが正しいかは人が決める)。
     """
     print("データ統合を開始します。")
     frames, errors, empty, issues, merged = [], [], [], [], {}
@@ -347,6 +366,10 @@ def merge_suppliers(supplier_dirs, output_path):
         if not files:
             empty.append(supplier.name)
             print(f"  {supplier.name}: 入力ファイルがありません ({folder})")
+            others = _other_files(folder)
+            if others:
+                issues.append(f"{supplier.name}: 入力フォルダに xlsx 以外のファイルが {len(others)} 件あります "
+                              f"({_sample(others)})。画面の「前処理」で xlsx に変換してから実行してください")
             continue
         try:
             module = _load_module(supplier.script, f"pipeline_supplier_{supplier.key}")
@@ -358,7 +381,8 @@ def merge_suppliers(supplier_dirs, output_path):
             issues.append(f"{supplier.name}: 変換部品 {supplier.script.name} を読み込めません ({type(e).__name__}: {e})")
             continue
 
-        loaded, rows = [], 0
+        loaded, rows, contents = [], 0, {}
+        processed = Path((processed_dirs or {}).get(supplier.name) or "")
         for path in files:
             try:
                 frame, found = _standardize(loader(str(path)), supplier, path)
@@ -368,6 +392,13 @@ def merge_suppliers(supplier_dirs, output_path):
             if frame.empty:
                 issues.append(f"{supplier.name}: {path.name} に有効な行がありませんでした")
                 continue
+            same = contents.setdefault(_content_key(frame), path.name)
+            if same != path.name:
+                issues.append(f"{supplier.name}: {path.name} は {same} と中身が同じです。両方とも取り込んだので、"
+                              "数量が二重になっています (同じファイルを 2 つ置いていないか確認してください)")
+            if processed_dirs and (processed / path.name).is_file():
+                issues.append(f"{supplier.name}: {path.name} と同じ名前のファイルが processed フォルダにあります "
+                              "(すでに処理した月を、もう一度取り込んでいないか確認してください)")
             frames.append(frame)
             issues.extend(found)
             loaded.append(path.name)
@@ -382,7 +413,10 @@ def merge_suppliers(supplier_dirs, output_path):
     for issue in issues:
         print(f"注意: {issue}")
     if not frames:
-        raise StepError("統合できるデータがありませんでした。"
+        if errors:
+            raise StepError("取り込めたファイルが 1 つもありませんでした。ファイルごとの理由は、上の「注意:」の行に出ています。"
+                            "仕入先の変換部品 (suppliers フォルダ) か、ファイルの様式を確認してください。")
+        raise StepError("統合できるデータがありませんでした (入力フォルダに xlsx が 1 つもありません)。"
                         "入力データのルートフォルダと、入力サブフォルダ名を確認してください。")
     result = pd.concat(frames, ignore_index=True).astype(object)
     _save_work(result, output_path)
@@ -558,20 +592,26 @@ def add_prices(work_path, price_master_path):
 def final_adjustment(work_path):
     """数値の列を数値にそろえ、計算列を加えて、17 列の形に整える。
 
-    戻り値: {"rows": 行数, "non_numeric": {列名: 数値として読めなかった行数}}  読めなかった値は空にする。
+    戻り値: {"rows": 行数, "non_numeric": {列名: 数値として読めなかった行数},
+             "examples": ["列名 / 元ファイル / 値"]}  読めなかった値は空にする。
     """
     print("最終調整を開始します。")
     _check_ready(4, work_path)
     df = _read_work(work_path)
 
-    non_numeric = {}
+    non_numeric, examples = {}, []
     for column, convert in (("容量", parse_capacity), ("入数", as_number), ("販売本数", as_number),
                             ("上代", as_number), ("仕切", as_number)):
         values = [None if is_blank(v) else convert(v) for v in df[column]]
-        bad = sum(1 for before, after in zip(df[column], values) if after is None and not is_blank(before))
-        if bad:
-            non_numeric[column] = bad
-            print(f"注意: 「{column}」に数値として読めない値が {bad} 行ありました。その行の「{column}」は空にします。")
+        found = [f"{column} / {source} / {str(before).strip()}"
+                 for before, after, source in zip(df[column], values, df["元ファイル"])
+                 if after is None and not is_blank(before)]
+        if found:
+            non_numeric[column] = len(found)
+            print(f"注意: 「{column}」に数値として読めない値が {len(found)} 行ありました。その行の「{column}」は空にします。")
+            for item in list(dict.fromkeys(found))[:10]:          # どのファイルのどの値かを示す (同じものは 1 回)
+                print(f"    {item}")
+            examples.extend(dict.fromkeys(found))
         df[column] = _column(values, df.index)
 
     df["売上金額"] = _column((None if quantity is None or cost is None else _tidy(quantity * cost)
@@ -587,7 +627,7 @@ def final_adjustment(work_path):
     df = df[FINAL_COLUMNS]
     _save_work(df, work_path)
     print(f"売上金額・年度・商品区分を加え、{len(df.columns)} 列に整えました。({len(df)} 行)")
-    return {"rows": len(df), "non_numeric": non_numeric}
+    return {"rows": len(df), "non_numeric": non_numeric, "examples": examples}
 
 
 # =============================================================================

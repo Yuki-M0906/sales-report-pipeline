@@ -57,7 +57,8 @@ def _run_step(step_id, cfg, suppliers):
     notes = []
 
     if step_id == 0:
-        result = steps.merge_suppliers([(s, config.input_dir(cfg, s)) for s in suppliers], str(work_file))
+        result = steps.merge_suppliers([(s, config.input_dir(cfg, s)) for s in suppliers], str(work_file),
+                                       processed_dirs={s.name: config.processed_dir(cfg, s) for s in suppliers})
         state.record_step(work, 0, merged_files=result["merged_files"])
         if result["errors"]:
             notes.append("1 件も取り込めなかった仕入先: " + "、".join(result["errors"]))
@@ -103,7 +104,8 @@ def _run_step(step_id, cfg, suppliers):
         state.record_step(work, 4, signature_before=before)
         if result["non_numeric"]:
             notes.append("数値として読めない値が入っていた列があります (その行の値は空にしました)。\n"
-                         + _lines(f"{column}: {count} 行" for column, count in result["non_numeric"].items()))
+                         + _lines(f"{column}: {count} 行" for column, count in result["non_numeric"].items())
+                         + "\n該当する値 (列 / 元ファイル / 値):\n" + _lines(result["examples"]))
 
     elif step_id == 5:
         result = steps.extract_prefecture(str(work_file), cfg["prefecture_table"])
@@ -115,6 +117,7 @@ def _run_step(step_id, cfg, suppliers):
 
     elif step_id == 6:
         result = steps.add_ids(str(work_file), cfg["id_master"], str(output_file))
+        state.record_output(work)
         if result["missing"]:
             notes.append("ID マスタに無いため、ID を付けられなかった値があります。\n"
                          + _lines(f"{column}: {len(keys)} 件 ({'、'.join(keys[:3])}{' ほか' if len(keys) > 3 else ''})"

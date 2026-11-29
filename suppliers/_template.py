@@ -23,6 +23,14 @@ load_file(path) の約束:
   ファイルの中に年月があり、そちらを使いたい場合だけ「計上月」列 (YYYYMM) を返す。
 - 読めない・想定と違うと分かったら、例外を出す (黙って空の表を返さない)。
   そのファイルは取り込まれず、画面に「要確認」として表示される。
+
+使える道具 (pipeline_app/plugin.py):
+    plugin.read_sheet(path, sheet, header_row)   シートを表として読む
+    plugin.select(df, {標準の列名: 元の見出し})   必要な列を取り出して名前を付け替える
+    plugin.drop_rows_containing(df, 列名, [語])   合計行などを除く
+    plugin.cell(path, sheet, "B2")               セル 1 つを読む (表の外にある対象月など)
+    plugin.to_number(value)                      数値にする (部品の中で計算するときだけ)
+崩れた帳票の書き方の見本は、docs/adaptation-guide.md の 3.5 にある。
 """
 
 from pipeline_app import plugin
